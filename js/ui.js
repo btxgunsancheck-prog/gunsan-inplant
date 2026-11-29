@@ -94,6 +94,7 @@ const UI = {
       retry && h('button', { class: 'btn', type: 'button', onclick: retry }, '다시 시도')));
   },
   /* 2026-11-26 메뉴별 사진 배너(Gemini로 만든 가상 인물 사진, assets/banner/bNN.jpg). 번호는 메뉴 표 순서. 없으면 0(예전 그림). */
+  BANNER_TOP: [1, 3, 4, 9, 13, 18],
   LIB_BANNER: { '작업표준서': 6, '': 15, '회사 규정·지침': 16, '안전·교육': 17, '양식': 18 },
   bannerOf(full) {
     const path = full.split('?')[0];
@@ -108,7 +109,11 @@ const UI = {
   },
   /* 배너 사진만 바꾼다(자료실 탭처럼 주소가 그대로인 채 분류가 바뀔 때) */
   setBanner(el, n, title) {
-    if (n) { el.classList.add('hero-photo'); el.style.setProperty('--hero-photo', 'url(../assets/banner/b' + String(n).padStart(2, '0') + '.jpg)'); }
+    if (n) {
+      el.classList.add('hero-photo'); el.style.setProperty('--hero-photo', 'url(../assets/banner/b' + String(n).padStart(2, '0') + '.jpg)');
+      /* PC 배너(높이 200)에서 안전모가 잘리지 않게 위쪽을 보여 줄 사진. 나머지는 위에서 30% 지점 기준 */
+      el.style.setProperty('--hero-pos', UI.BANNER_TOP.indexOf(n) >= 0 ? '0%' : '30%');
+    }
     if (title) { const t = el.querySelector('h1'); if (t) t.textContent = title; }
   },
   hero(title, sub) {
