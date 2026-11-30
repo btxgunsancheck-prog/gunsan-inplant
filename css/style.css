@@ -1347,3 +1347,10 @@ html[data-fs='2'] body:not([data-page='login']) { zoom: 1.3; }
   .chart-grid.chart-ratio { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .chart-grid.chart-ratio > .chart-box { grid-column: span var(--span, 3); }
 }
+/* 2026-11-30 홈 배너 바탕: 연한 블루그레이 위에 흐리게 처리한 공장 사진, 왼쪽은 흰 그라데이션으로 제목 자리를 밝힌다.
+   3D 영상에도 같은 바탕이 녹화되어 있어(tools/rec3d) 이 바탕은 영상이 오기 전·못 불러올 때만 보인다. 크기·모서리·그림자·글자는 그대로. */
+.home-banner { background: linear-gradient(90deg, rgba(255,255,255,0.97) 0%, rgba(255,255,255,0.8) 30%, rgba(245,248,252,0.5) 60%, rgba(245,248,252,0.4) 100%),
+  url(../assets/home/factory.jpg) center 35% / cover no-repeat, #F5F8FC; }
+/* 2026-11-30 페이지 바깥 바탕: #F2F3F5에 넓고 은은한 대각선(왼쪽 위→오른쪽 아래) 줄. 흰 카드는 자기 흰 바탕이라 영향 없음 */
+body { background-color: #F2F3F5; background-image: repeating-linear-gradient(135deg, transparent 0, transparent 130px, rgba(190, 205, 225, 0.12) 130px, rgba(190, 205, 225, 0.12) 190px); }
+@media print { body { background: #fff !important; } }
