@@ -1,11 +1,12 @@
 /* 홈 화면. 데이터는 로그인 직후 받은 init 결과를 쓴다. */
 
 /* 메뉴 아래 3D 창고 영상. 3D 장면(프로젝트 폴더 3D_창고_원본, 공개하지 않음)을 고화질로 녹화한 60초 반복 영상이다.
-   먼저 정지 사진을 보여 주고, 화면 폭에 맞는 크기의 영상을 받는다. 움직임 줄이기 설정이면 사진만 보여 준다. */
+   먼저 정지 사진을 보여 주고, 화면 폭에 맞는 크기의 영상을 받는다. 움직임 줄이기 설정이면 사진만 보여 준다.
+   2026-11-30: 창고를 약 10% 키워 배너 오른쪽(폭 27~98%)을 채웠다. 폭 600 미만 휴대폰은 창고 전체가 보이는 전용 영상(m, 800x480)을 쓴다. */
 const Home3D = (() => {
   let host = null;
   const V = 'assets/video/';
-  const VER = '?v=10'; /* 영상을 다시 만들면 올린다 */
+  const VER = '?v=12'; /* 영상을 다시 만들면 올린다 */
   return {
     /* 소개 영상: 휴대폰(폭 834 미만)이나 데이터 절약 설정이면 작은 영상(약 9MB), 그 외는 원본(약 45MB)을 쓴다. */
     introSrc() {
@@ -15,10 +16,11 @@ const Home3D = (() => {
     },
     element() {
       if (host) return host;
+      const phone = Math.min(window.innerWidth, screen.width || 9999) < 600;
       const small = Math.max(window.innerWidth, screen.width || 0) < 1000;
-      const size = small ? '960' : '1920';
+      const size = phone ? 'm' : small ? '960' : '1920';
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const video = h('video', { class: 'scene-video', poster: V + 'warehouse-poster.jpg' + VER, muted: true, loop: true, playsinline: true, preload: reduced ? 'none' : 'auto', 'aria-hidden': 'true', tabindex: '-1' },
+      const video = h('video', { class: 'scene-video' + (phone ? ' m' : ''), poster: V + (phone ? 'warehouse-m-poster.jpg' : 'warehouse-poster.jpg') + VER, muted: true, loop: true, playsinline: true, preload: reduced ? 'none' : 'auto', 'aria-hidden': 'true', tabindex: '-1' },
         h('source', { src: V + 'warehouse-' + size + '.webm' + VER, type: 'video/webm' }),
         h('source', { src: V + 'warehouse-' + size + '.mp4' + VER, type: 'video/mp4' }));
       video.muted = true;
