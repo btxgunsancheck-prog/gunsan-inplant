@@ -6,7 +6,7 @@
 const Home3D = (() => {
   let host = null;
   const V = 'assets/video/';
-  const VER = '?v=16'; /* 영상을 다시 만들면 올린다 */
+  const VER = '?v=17'; /* 영상을 다시 만들면 올린다 */
   return {
     /* 소개 영상: 휴대폰(폭 834 미만)이나 데이터 절약 설정이면 작은 영상(약 9MB), 그 외는 원본(약 45MB)을 쓴다. */
     introSrc() {

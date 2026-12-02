@@ -1360,6 +1360,8 @@ html[data-fs='2'] body:not([data-page='login']) { zoom: 1.3; }
 }
 /* 2026-12-01 캐노피 사진이 진한 곳(좁은 PC)에서도 영문 문구가 또렷하도록 흰 빛을 두른다 */
 .home-banner .hb-slogan { filter: drop-shadow(0 0 1px rgba(255,255,255,0.95)) drop-shadow(0 0 6px rgba(255,255,255,0.85)); }
+/* 2026-12-02 영문 문구를 하늘·캐노피 위에서 또렷하게: 연한 파랑 그라데이션 대신 진한 로열 블루 단색(크기·글꼴·기울기·위치는 그대로) */
+.home-banner .hb-slogan { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #155EEF; -webkit-text-fill-color: #155EEF; }
 /* 2026-11-30 페이지 바깥 바탕: #F2F3F5에 넓고 은은한 대각선(왼쪽 위→오른쪽 아래) 줄. 흰 카드는 자기 흰 바탕이라 영향 없음 */
 body { background-color: #F2F3F5; background-image: repeating-linear-gradient(135deg, transparent 0, transparent 130px, rgba(190, 205, 225, 0.12) 130px, rgba(190, 205, 225, 0.12) 190px); }
 @media print { body { background: #fff !important; } }
