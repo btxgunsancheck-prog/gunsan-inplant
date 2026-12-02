@@ -17,6 +17,6 @@
 | 생산계획 엑셀 읽기 | SheetJS(xlsx 0.18.5, cdnjs에서 필요할 때만 불러옴) | https://sheetjs.com | Apache-2.0 |
 | 차트 | Chart.js | https://www.chartjs.org | MIT |
 | 3D 창고 영상 원본 | Three.js | https://threejs.org | MIT |
-| assets/home/factory.jpg (홈 배너·3D 영상 바탕의 물류센터 외관 사진) | 사용자 제공 디자인 참고 사진 | 군산 사내물류팀 제공 | 팀 제공 |
+| assets/home/hero-dock.jpg (홈 배너·3D 영상 바탕: 군산 공장 하역장 캐노피 사진을 흐리고 밝게 처리) | 군산 공장 현장 사진 | 군산 사내물류팀 촬영·제공 | 팀 제공 |
 
 unDraw 그림은 사이트 색(#2f62e0)으로 바꿔 사용했습니다.
