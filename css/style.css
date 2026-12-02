@@ -1367,3 +1367,6 @@ body { background-color: #F2F3F5; background-image: repeating-linear-gradient(13
 @media print { body { background: #fff !important; } }
 /* 2026-11-30 휴대폰 전용 3D 영상(800x480): 창고가 아래쪽에 있으므로 넓은 화면에서 잘릴 때 위쪽을 자른다 */
 .home-banner .scene-video.m { object-position: 50% 100%; }
+/* 2026-12-02 슬로건 G-4: 목표 시안 기준(글자색 #1A45BE, 흰 빛 없음, 배너 폭의 약 14.5%, 오른쪽 2.9%·위 7.2%). 휴대폰에도 같은 디자인으로 작게 보인다 */
+@media (min-width: 834px) { .home-banner .hb-slogan { filter: none; color: #1A45BE; -webkit-text-fill-color: #1A45BE; right: 2.9%; top: 7.2%; font-size: 1.43vw; line-height: 1.3; font-weight: 500; letter-spacing: -0.005em; } }
+@media (max-width: 833px) { .home-banner .hb-slogan { display: block !important; filter: none; color: #1A45BE; -webkit-text-fill-color: #1A45BE; right: 4%; left: auto; top: 12px; font-size: 11.5px; line-height: 1.3; font-weight: 500; letter-spacing: -0.005em; text-align: left; } }
