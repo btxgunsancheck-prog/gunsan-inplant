@@ -95,7 +95,7 @@ const UI = {
   },
   /* 2026-11-26 메뉴별 사진 배너(Gemini로 만든 가상 인물 사진, assets/banner/bNN.jpg). 번호는 메뉴 표 순서. 없으면 0(예전 그림). */
   BANNER_TOP: [1, 3, 4, 9, 13, 18],
-  LIB_BANNER: { '작업표준서': 6, '': 15, '회사 규정·지침': 16, '안전·교육': 17, '양식': 18 },
+  LIB_BANNER: { '작업표준서': 6, '': 15, '회사 규정·지침': 16, '안전·교육': 17, '양식': 18, '생산계획': 3 },
   bannerOf(full) {
     const path = full.split('?')[0];
     const q = new URLSearchParams(full.split('?')[1] || '');
@@ -206,6 +206,25 @@ const UI = {
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return bytes;
+  },
+  /* 자료실 파일 내려받기. 큰 파일은 1.5MB 조각으로 나눠 동시에 받아 이어 붙인다(서버가 한 번에 보내는 양이 줄어 빠르다). */
+  async libDownload(it, btn) {
+    const PART = 1572864;
+    const old = Array.from(btn.childNodes);
+    btn.disabled = true;
+    btn.textContent = '받는 중';
+    try {
+      const parts = Math.max(1, Math.ceil(it.size / PART));
+      let done = 0;
+      const got = await Promise.all(Array.from({ length: parts }, (_, i) => Api.call('libraryFile', { id: it.id, part: i, parts }).then((r) => {
+        done++;
+        if (parts > 1) btn.textContent = '받는 중 ' + Math.round(done / parts * 100) + '%';
+        return r;
+      })));
+      UI.saveBytes(got.map((r) => UI.fromBase64(r.data)), got[0].name, got[0].type);
+    } catch (e) { UI.toast(e.message, true); }
+    btn.disabled = false;
+    btn.replaceChildren(...old);
   },
   /* 조각(Uint8Array 목록)을 이어 붙여 내려받는다 */
   saveBytes(chunks, name, type) {

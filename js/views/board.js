@@ -90,6 +90,7 @@
           h('a', { class: 'btn ghost', href: '#/board/' + board + '/' + id + '/edit' }, '수정'),
           h('button', { class: 'btn ghost', type: 'button', onclick: remove }, '삭제')),
         h('div', { class: 'post-body' }, p.body),
+        p.plan ? h('div', { class: 'row-btns no-print' }, PlanSource.button(p.plan, load)) : null,
         p.plan ? h('div', { class: 'plan-post' }, Plan.calendar(p.plan),
           h('p', { class: 'sub' }, '원본 ' + p.plan.file + (p.plan.dist ? ' · 배포 ' + p.plan.dist : ''))) : null,
         p.photos.length ? h('div', { class: 'thumbs' }, p.photos.map((f) => UI.thumb(f))) : null,
@@ -126,11 +127,12 @@
     drawKeep();
     const btn = h('button', { class: 'btn wide', type: 'submit' }, cur ? '수정' : '등록');
 
-    /* 생산계획 올리기(전용 권한). 엑셀은 이 화면에서 읽어 집계하고, 서버에는 집계 결과만 보낸다. */
+    /* 생산계획 올리기(전용 권한). 엑셀은 이 화면에서 읽어 집계해 글과 함께 저장하고, 원본은 그다음에 따로 보내 보관한다. */
     const planOn = board === 'plan' && !id && UI.has('PLAN_UPLOAD');
     let parsed = null;
     let planSum = null;
     let fileName = '';
+    let planBlob = null;
     let autoTitle = '';
     let autoBody = '';
     const planBox = h('div', { class: 'plan-up' });
@@ -168,6 +170,7 @@
         fileName2.textContent = f ? f.name : '선택된 파일 없음';
         if (!f) return;
         fileName = f.name;
+        planBlob = f;
         try {
           status.textContent = '파일을 읽는 중입니다. 크기에 따라 몇 초 걸립니다.';
           const [XLSX, data] = await Promise.all([Plan.loadLib(), f.arrayBuffer()]);
@@ -179,7 +182,7 @@
         } catch (e) { status.textContent = e.message || '파일을 읽지 못했습니다.'; parsed = null; }
       };
       mSel.onchange = refresh;
-      planBox.append(h('h2', { class: 'block-h' }, '생산계획표 올리기'), h('div', { class: 'plan-pick' }, pick, fileName2, fileIn), h('div', { class: 'plan-month' }, h('span', { class: 'sub' }, '대상월'), mSel), status, preview);
+      planBox.append(h('h2', { class: 'block-h' }, '생산계획표 올리기'), h('div', { class: 'plan-pick' }, pick, fileName2, fileIn), h('div', { class: 'plan-month' }, h('span', { class: 'sub' }, '대상월'), mSel), status, h('p', { class: 'sub' }, '올린 원본 파일은 자료실의 생산계획 분류에 보관됩니다(20MB까지).'), preview);
     }
     const form = h('form', { class: 'narrow write-form', onsubmit: async (e) => {
       e.preventDefault();
@@ -197,6 +200,11 @@
         const mhr = res.calendar && res.calendar.mh;
         if (mhr) calMsg += ' 공수 현황에 ' + Number(mhr.ym.slice(5)) + '월 생산 ' + mhr.prod + '대' + (mhr.contract !== null && mhr.contract !== undefined ? ', 계약 인원 ' + mhr.contract + '명(' + mhr.label + ')을 반영했습니다.' : '을 반영했습니다(계약 인원표를 올리면 계약 인원도 채워집니다).');
       } catch (err) { UI.toast(err.message, true); btn.disabled = false; return; }
+      if (planOn && planBlob) {
+        btn.textContent = '원본 보관 중(화면을 닫지 마세요)';
+        try { await PlanSource.keep(postId, planBlob); calMsg += ' 원본 파일도 보관했습니다.'; }
+        catch (err) { calMsg += ' 원본 파일은 보관하지 못했습니다(' + err.message + ') 게시글에서 다시 올릴 수 있습니다.'; }
+      }
       const finish = () => { UI.toast('저장했습니다.' + calMsg, !!calMsg && calMsg.indexOf('못했습니다') >= 0); App.refreshInit(); Router.go('/board/' + board + '/' + postId); };
       const jobs = picker.files.map((file) => ({ file }));
       if (jobs.length) sendPhotos(jobs, ticket, progress, finish); else finish();
