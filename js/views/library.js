@@ -1,4 +1,4 @@
-/* 자료실(2026-11-17 작업표준서, 2026-11-23 분류 확대): 작업표준서, 회사 규정·지침, 안전·교육, 양식.
+/* 자료실(2026-11-17 작업표준서, 2026-11-23 분류 확대): 작업표준서, 회사 규정·지침, 안전·교육, 양식, 생산계획(원본 자동 보관).
    파일은 비공개로 보관하고 로그인한 직원에게만 내려준다. 한 파일 10MB까지.
    올리기: 작업표준서는 그 직 직장과 KPI 관리자(올리면 표준서 제/개정 Q1 실적에도 반영), 나머지는 자료실 등록 권한자(LIB_WRITE)와 관리자. */
 (() => {
@@ -61,25 +61,6 @@
     const delBox = h('div');
     let data = null;
 
-    /* 큰 파일은 1.5MB 조각으로 나눠 3개씩 동시에 받아 이어 붙인다(서버 한 번에 보내는 양이 줄어 빠르다) */
-    const PART = 1572864;
-    const download = async (it, btn) => {
-      btn.disabled = true;
-      const old = btn.textContent;
-      btn.textContent = '받는 중';
-      try {
-        const parts = Math.max(1, Math.ceil(it.size / PART));
-        let done = 0;
-        const got = await Promise.all(Array.from({ length: parts }, (_, i) => Api.call('libraryFile', parts > 1 ? { id: it.id, part: i, parts } : { id: it.id, part: 0, parts: 1 }).then((r) => {
-          done++;
-          if (parts > 1) btn.textContent = '받는 중 ' + Math.round(done / parts * 100) + '%';
-          return r;
-        })));
-        UI.saveBytes(got.map((r) => UI.fromBase64(r.data)), got[0].name, got[0].type);
-      } catch (e) { UI.toast(e.message, true); }
-      btn.disabled = false;
-      btn.textContent = old;
-    };
     const daysAgo = (at) => {
       const t = Date.parse(String(at).slice(0, 10) + 'T00:00:00+09:00');
       const n = Date.parse((App.home.today || '') + 'T00:00:00+09:00');
@@ -104,7 +85,7 @@
       data.items.forEach((it) => { const k = keyOf(it); if (!latest[k]) latest[k] = it.id; });
       list.replaceChildren(...(items.length ? items.map((it) => {
         const btn = h('button', { class: 'btn', type: 'button' }, UI.icon('download'), '내려받기');
-        btn.onclick = () => download(it, btn);
+        btn.onclick = () => UI.libDownload(it, btn);
         const isLatest = latest[keyOf(it)] === it.id;
         return h('article', { class: 'lib-item' },
           h('span', { class: 'lib-ico' }, UI.icon('file')),
