@@ -101,11 +101,20 @@ const Plan = (() => {
     return '';
   }
 
-  /* 근무일: 월~금에서 쉬는 날(HOLIDAYS)을 뺀다. */
+  /* 쉬는 날 이름: 해마다 바뀌는 공휴일(HOLIDAYS)과 매년 같은 날인 회사 휴무일(COMPANY_DAYS). 아니면 ''. */
+  const holidayName = (iso) => HOLIDAYS[iso] || COMPANY_DAYS[iso.slice(5)] || '';
+  /* 그 달(YYYY-MM)의 쉬는 날 날짜 목록 */
+  function offDays(ym) {
+    const [y, m] = ym.split('-').map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return Array.from({ length: last }, (_, i) => ym + '-' + pad(i + 1)).filter(holidayName);
+  }
+
+  /* 근무일: 월~금에서 쉬는 날을 뺀다. */
   function isWorkday(iso) {
     const d = new Date(iso + 'T00:00:00Z');
     const w = d.getUTCDay();
-    return w !== 0 && w !== 6 && !HOLIDAYS[iso];
+    return w !== 0 && w !== 6 && !holidayName(iso);
   }
   function nextIso(iso) {
     const d = new Date(iso + 'T00:00:00Z');
@@ -215,6 +224,8 @@ const Plan = (() => {
     '2027-05-05': '어린이날', '2027-05-13': '부처님오신날', '2027-06-07': '대체공휴일', '2027-08-16': '대체공휴일', '2027-09-14': '추석', '2027-09-15': '추석', '2027-09-16': '추석',
     '2027-10-04': '대체공휴일', '2027-10-11': '대체공휴일', '2027-12-25': '성탄절'
   };
+  /* 매년 같은 날(MM-DD)에 쉬는 회사 휴무일. 해가 바뀌어도 고칠 필요가 없다. */
+  const COMPANY_DAYS = { '12-10': '노조창립일' };
 
   /* 달력(일~토). 날짜마다 둥근 카드에 E01·E02·L01·D01 대수와 소계를 보여 주고, 일요일 왼쪽에 라인구분 열을 둔다.
      plan: { ym, days } */
@@ -235,7 +246,7 @@ const Plan = (() => {
       const counts = plan.days[iso] || [0, 0, 0, 0];
       const total = counts.reduce((a, b) => a + b, 0);
       const extra = total > 0 && (col === 0 || col === 6);
-      const holiday = !total && HOLIDAYS[iso];
+      const holiday = !total && holidayName(iso);
       const chip = extra ? h('span', { class: 'pc-chip' }, '특근') : holiday ? h('span', { class: 'pc-chip hol' }, holiday) : null;
       return h('div', { class: 'pc-day' + (total ? '' : ' idle') },
         h('span', { class: 'pc-dn' }, h('span', null, d === 1 ? m + '/1' : String(d)), chip),
@@ -256,6 +267,6 @@ const Plan = (() => {
       rows);
   }
 
-  return { LINES, SHEETS, SHORT_SHIFT, SAFETY_DATES, toDate, loadLib, parse, summarize, calendar, HOLIDAYS };
+  return { LINES, SHEETS, SHORT_SHIFT, SAFETY_DATES, toDate, loadLib, parse, summarize, calendar, HOLIDAYS, holidayName, offDays };
 })();
 if (typeof module !== 'undefined') module.exports = Plan;
