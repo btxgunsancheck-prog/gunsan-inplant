@@ -58,19 +58,19 @@ window.P1Grid = function (body, ym, dept, data, alive) {
     const c = calc();
     const judge = (ok) => h('span', { class: 'chip ' + (ok ? 'good' : 'bad') }, ok ? '달성' : '미달성');
     const nameInput = (list, i, ph) => (ro ? h('span', null, list[i]) : h('input', { class: 'p1-name', value: list[i], placeholder: ph, 'aria-label': ph,
-      oninput: (e) => { list[i] = e.target.value; }, onchange: () => draw() }));
+      oninput: (e) => { list[i] = e.target.value; body.dirty = true; }, onchange: () => draw() }));
     const delBtn = (fn, label) => (ro ? null : h('button', { class: 'picker-x', type: 'button', 'aria-label': label, onclick: fn }, '×'));
     const head = h('tr', null,
       h('th', { class: 'p1-corner' }, '공정 \\ 인원'),
       people.map((q, j) => h('th', { class: 'p1-person' }, nameInput(people, j, '성명'),
-        delBtn(() => { people.splice(j, 1); levels.forEach((row) => row.splice(j, 1)); draw(); }, '인원 빼기'))),
+        delBtn(() => { people.splice(j, 1); levels.forEach((row) => row.splice(j, 1)); body.dirty = true; draw(); }, '인원 빼기'))),
       h('th', { class: 'num' }, '계획'), h('th', { class: 'num' }, '실시'), h('th', null, '판정'));
     const rows = procs.map((p, i) => h('tr', null,
-      h('th', { class: 'p1-proc' }, nameInput(procs, i, '공정명'), delBtn(() => { procs.splice(i, 1); levels.splice(i, 1); draw(); }, '공정 빼기')),
+      h('th', { class: 'p1-proc' }, nameInput(procs, i, '공정명'), delBtn(() => { procs.splice(i, 1); levels.splice(i, 1); body.dirty = true; draw(); }, '공정 빼기')),
       people.map((q, j) => h('td', { class: 'p1-cell' }, h('button', {
         type: 'button', class: 'p1-btn lv' + levels[i][j], disabled: ro, 'aria-label': (p || '공정') + ' / ' + (q || '인원') + ' ' + levels[i][j] + '단계',
-        onclick: () => { levels[i][j] = (levels[i][j] + 1) % 5; draw(); },
-        oncontextmenu: (e) => { e.preventDefault(); levels[i][j] = (levels[i][j] + 4) % 5; draw(); }
+        onclick: () => { levels[i][j] = (levels[i][j] + 1) % 5; body.dirty = true; draw(); },
+        oncontextmenu: (e) => { e.preventDefault(); if (ro) return; levels[i][j] = (levels[i][j] + 4) % 5; body.dirty = true; draw(); }
       }, p1Mark(levels[i][j])))),
       h('td', { class: 'num' }, p.trim() ? r1(c.tA).toFixed(1) : ''),
       h('td', { class: 'num' }, p.trim() ? c.pc(i).toFixed(1) : ''),
@@ -88,8 +88,8 @@ window.P1Grid = function (body, ym, dept, data, alive) {
           .map(([a, b]) => h('div', null, h('span', { class: 'sub' }, a), h('strong', null, b)))),
       h('div', { class: 'table-wrap p1-wrap' }, h('table', { class: 'data p1-table' }, h('thead', null, head), h('tbody', null, rows, foot))),
       !ro && h('div', { class: 'row-btns no-print' },
-        h('button', { class: 'btn ghost', type: 'button', onclick: () => { procs.push(''); levels.push(people.map(() => 0)); draw(); } }, '공정 추가'),
-        h('button', { class: 'btn ghost', type: 'button', onclick: () => { people.push(''); levels.forEach((row) => row.push(0)); draw(); } }, '인원 추가')),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => { procs.push(''); levels.push(people.map(() => 0)); body.dirty = true; draw(); } }, '공정 추가'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => { people.push(''); levels.forEach((row) => row.push(0)); body.dirty = true; draw(); } }, '인원 추가')),
       h('div', { class: 'p1-legend' }, h('span', { class: 'sub' }, '칸을 누를 때마다 단계가 하나씩 올라갑니다(4단계 다음은 0). PC에서는 오른쪽 버튼으로 한 단계 내립니다. 4단계를 모두 채운 칸만 습숙으로 셉니다.'),
         h('dl', null, P1_STEPS.map(([a, b], i) => [h('dt', null, p1Mark(i + 1), a), h('dd', null, b)]))));
   }
@@ -104,6 +104,7 @@ window.P1Grid = function (body, ym, dept, data, alive) {
         processes: keepP.map((i) => procs[i].trim()), people: keepQ.map((j) => people[j].trim()),
         levels: keepP.map((i) => keepQ.map((j) => levels[i][j]))
       } });
+      body.dirty = false;
       UI.toast('저장했습니다.');
     } catch (e) { UI.toast(e.message, true); }
     save.disabled = false;

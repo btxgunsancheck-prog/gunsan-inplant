@@ -72,7 +72,7 @@
       try { p = await Api.call('boardGet', { id }); } catch (e) { if (alive()) app.replaceChildren(UI.error(e.message, load)); return; }
       if (!alive()) return;
       const remove = async () => {
-        if (!confirm('이 글을 삭제할까요?')) return;
+        if (!confirm(board === 'plan' ? '이 생산계획 글을 삭제할까요?\n\n글을 지워도 QR장비점검 근무캘린더, 공수 현황의 월 생산량, 자료실에 보관한 원본 파일은 되돌아가지 않습니다. 계획이 바뀐 것이면 새 파일을 올려 주세요.' : '이 글을 삭제할까요? 첨부한 사진도 함께 삭제됩니다.')) return;
         try { await Api.call('boardDelete', { id }); UI.toast('삭제했습니다.'); App.refreshInit(); Router.go('/board/' + board); }
         catch (e) { UI.toast(e.message, true); }
       };
@@ -99,6 +99,7 @@
         h('ul', { class: 'comments' }, p.comments.map((c) => h('li', null,
           h('p', { class: 'sub' }, c.author + ' · ' + c.created), h('p', { class: 'pre' }, c.body),
           c.canDelete && !UI.has('VIEW_EXEC') && h('button', { class: 'link', type: 'button', onclick: async () => {
+            if (!confirm('이 댓글을 지울까요?')) return;
             try { await Api.call('commentDelete', { id: c.id }); load(); } catch (err) { UI.toast(err.message, true); }
           } }, '삭제')))),
         commentForm)));
@@ -113,8 +114,16 @@
       try { cur = await Api.call('boardGet', { id }); } catch (e) { if (alive()) app.replaceChildren(UI.error(e.message)); return; }
       if (!alive()) return;
     }
-    const title = h('input', { required: true, maxlength: 200, value: cur ? cur.title : '' });
-    const body = h('textarea', { rows: 10, required: true, value: cur ? cur.body : '' });
+    /* 새 글(공지·업무)은 쓰는 동안 임시 저장한다. 새로고침이나 화면 이동 뒤에도 이어 쓴다. */
+    const draftKey = !id && board !== 'plan' ? 'post_' + board : '';
+    const draft = (draftKey && Store.draftGet(draftKey)) || {};
+    const owner = App.user.empNo;
+    const mine = draft.owner === owner ? draft : {};
+    const title = h('input', { required: true, maxlength: 200, value: cur ? cur.title : mine.title || '' });
+    const body = h('textarea', { rows: 10, required: true, value: cur ? cur.body : mine.body || '' });
+    const keepDraft = () => { if (draftKey) Store.draftSet(draftKey, { owner, title: title.value, body: body.value }); };
+    title.addEventListener('input', keepDraft);
+    body.addEventListener('input', keepDraft);
     const pinned = h('input', { type: 'checkbox', checked: !!(cur && cur.pinned) });
     const existing = cur ? cur.photos.slice() : [];
     const removed = [];
@@ -196,6 +205,7 @@
           planSum ? { plan: { ym: planSum.ym, days: planSum.days, dist: planSum.dist, file: fileName, off: Plan.offDays(planSum.ym) } } : {}));
         postId = res.id;
         ticket = res.ticket;
+        if (draftKey) Store.draftClear(draftKey);
         calMsg = res.calendar ? (res.calendar.ok ? ' QR장비점검 근무캘린더(' + Number(res.calendar.ym.slice(5)) + '월)에도 반영했습니다' + (res.calendar.special ? '(특근 ' + res.calendar.special + '일).' : '.') : ' QR장비점검 근무캘린더에는 반영하지 못했습니다. 관리자에게 알려 주세요.') : '';
         const mhr = res.calendar && res.calendar.mh;
         if (mhr) calMsg += ' 공수 현황에 ' + Number(mhr.ym.slice(5)) + '월 생산 ' + mhr.prod + '대' + (mhr.contract !== null && mhr.contract !== undefined ? ', 계약 인원 ' + mhr.contract + '명(' + mhr.label + ')을 반영했습니다.' : '을 반영했습니다(계약 인원표를 올리면 계약 인원도 채워집니다).');

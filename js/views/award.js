@@ -59,6 +59,7 @@
       const s = { m1: scoreSel('m1', m.m1), m2: scoreSel('m2', m.m2), m3: scoreSel('m3', m.m3) };
       const adj = isChief && h('select', { 'aria-label': '수행능력 조정' }, ['', '1', '0', '-1', '-2'].map((v) => h('option', { value: v, selected: String(m.adjust) === v }, v === '' ? '-' : (Number(v) > 0 ? '+' : '') + v)));
       const save = async () => {
+        if (data.lastOne === t.empNo && !confirm('마지막 평가입니다. 저장하면 이 분기가 확정되어 평가와 개선 제안 결정을 고칠 수 없습니다.' + (data.openProposals ? '\n\n아직 최종 결정을 하지 않은 개선 제안이 ' + data.openProposals + '건 있습니다(비워 두면 직장 판정을 따릅니다).' : '') + '\n\n저장할까요?')) return;
         try {
           await Api.call('awardRate', { quarter: data.quarter, empNo: t.empNo, m1: s.m1.value, m2: s.m2.value, m3: s.m3.value, adjust: adj ? adj.value : '' });
           UI.toast(t.name + ' 평가를 저장했습니다.');
@@ -160,11 +161,14 @@
     const reload = () => { App.refreshInit(); load(); };
     const load = () => Api.call('awardInfo', { quarter }).then((d) => {
       if (!alive()) return;
+      /* 확정된 분기는 점수만 보여 주고 입력을 막는다. */
+      const sealed = (el) => { if (d.locked && el) el.querySelectorAll('select, button').forEach((x) => { x.disabled = true; }); return el; };
       fill(body,
         h('div', { class: 'toolbar center-tools' }, qSel), rules(),
-        d.me && myResult(d.me, d.selfRating, quarter, reload, d.period),
-        d.targets && d.targets.length > 0 && rateTable(d, reload),
-        d.role.lead && proposals(d, load),
+        d.locked && h('p', { class: 'work-note' }, '평가가 확정된 분기입니다. 고칠 수 없습니다.'),
+        d.me && sealed(myResult(d.me, d.selfRating, quarter, reload, d.period)),
+        d.targets && d.targets.length > 0 && sealed(rateTable(d, reload)),
+        d.role.lead && sealed(proposals(d, load)),
         d.role.chiefDepts && d.role.chiefDepts.length > 0 && pickBox(isHalf ? arg : ''),
         d.role.results && resultBox,
         !d.me && !d.targets && !d.role.results && h('p', { class: 'sub center' }, '우수사원 평가 대상이 아닙니다.'));

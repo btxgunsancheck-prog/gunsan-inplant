@@ -73,7 +73,9 @@ const KpiData = (() => {
       if (x) return Number(x.target);
       return val(dept, key, mon);
     };
-    const curMon = Number(d.today.slice(5, 7));
+    const year = String(d.year || d.today.slice(0, 4));
+    /* 지난해를 볼 때는 12개월 모두가 지난 달이다. */
+    const curMon = year < d.today.slice(0, 4) ? 12 : Number(d.today.slice(5, 7));
     const closed = new Set((d.closed || []).map((x) => Number(String(x).slice(5, 7))));
     const yearVal = (dept, key) => {
       const list = MONTHS.map((x) => val(dept, key, x)).filter((x) => x !== null);
@@ -87,7 +89,7 @@ const KpiData = (() => {
       if (!x) return null;
       return SUM.has(key) ? Number(x.target) * 12 : Number(x.target);
     };
-    return { m, val, judge, t, target, curMon, closed, yearVal, annualTarget };
+    return { m, val, judge, t, target, year, curMon, closed, yearVal, annualTarget };
   }
   const round = (n, p) => { const f = 10 ** p; return Math.round(n * f) / f; };
   function show(key, n) {
@@ -97,9 +99,27 @@ const KpiData = (() => {
   }
   const chip = (j) => (JUDGE[j] ? h('span', { class: 'chip ' + JUDGE[j][1] }, JUDGE[j][0]) : h('span', { class: 'chip' }, '-'));
 
+  /* 조회 연도. 지난해 파일이 있으면 골라 볼 수 있다(1월에 작년 12월을 마감할 때도 쓴다). 직별·팀·지표 화면이 함께 쓴다. */
+  let pickedYear = '';
+  const thisYear = () => String(new Date().getFullYear());
+  const yearList = () => (App.home.kpiYears || []).filter((y) => y <= thisYear());
+  function viewYear() {
+    const list = UI.has('GUEST') ? [] : yearList();
+    if (list.includes(pickedYear)) return pickedYear;
+    return thisYear();
+  }
+  function yearBar() {
+    const list = yearList();
+    if (UI.has('GUEST') || !list.some((y) => y < thisYear())) return null;
+    const all = list.includes(thisYear()) ? list : list.concat([thisYear()]);
+    const sel = h('select', { 'aria-label': '조회 연도' }, all.slice().reverse().map((y) => h('option', { value: y, selected: y === viewYear() }, y + '년')));
+    sel.onchange = () => { pickedYear = sel.value; pickedMon = null; Router.render(); };
+    return h('div', { class: 'toolbar month-pick no-print' }, h('span', { class: 'sub' }, '조회 연도'), sel);
+  }
+
   function load(alive, draw, box) {
-    const year = new Date().getFullYear();
-    loadThenRefresh('kpi_sum_' + year, () => Api.call('kpiSummary', {}), (d) => { if (alive()) draw(d); }, (e) => { if (alive()) box.replaceChildren(UI.error(e.message, () => load(alive, draw, box))); });
+    const year = viewYear();
+    loadThenRefresh('kpi_sum_' + year, () => Api.call('kpiSummary', { year }), (d) => { if (alive()) draw(d); }, (e) => { if (alive()) fill(box, yearBar(), UI.error(e.message, () => load(alive, draw, box))); });
   }
 
   const baseOpts = (hasY1) => ({
@@ -227,7 +247,7 @@ const KpiData = (() => {
     /* 팀(직별): 실적이 없는 직도 빠짐없이 보여 준다(2026-11-26 사용자 결정). */
     const names = isTeam ? DEPTS.slice() : Object.keys(totals).sort((a, b) => sumOf(totals[b]) - sumOf(totals[a])).slice(0, 15);
     names.forEach((n) => { totals[n] = totals[n] || {}; });
-    const base = { S2: '2026 누적 위험요소 적출 현황', Q2: '2026 누적 납입이상 적출 현황', Q3: '2026 누적 팔레트 개선 / 보수 현황', C1: '2026 누적 개선 효과금액 (백만원)', D1: '누적 이상발생 현황', D2: '누적 이상발생 현황', P1: '인원별 습숙도 진행현황' }[code];
+    const base = { S2: T.year + ' 누적 위험요소 적출 현황', Q2: T.year + ' 누적 납입이상 적출 현황', Q3: T.year + ' 누적 팔레트 개선 / 보수 현황', C1: T.year + ' 누적 개선 효과금액 (백만원)', D1: '누적 이상발생 현황', D2: '누적 이상발생 현황', P1: '인원별 습숙도 진행현황' }[code];
     const box = chartBox(base + (isTeam ? ' (직별)' : ' (작업자별)'));
     const sets = [...kinds].map((k, i) => dataset({ t: 'bar', label: k }, names.map((n) => totals[n][k] || 0), i));
     const opts = baseOpts(false);
@@ -277,7 +297,7 @@ const KpiData = (() => {
     });
     const names = Object.keys(totals).sort((a, b) => sumOf(totals[b]) - sumOf(totals[a])).slice(0, 15);
     if (!names.length) return null;
-    const box = chartBox(new Date().getFullYear() + ' 누적 팔레트 실적 (분류별)');
+    const box = chartBox(T.year + ' 누적 팔레트 실적 (분류별)');
     const opts = baseOpts(false);
     opts.scales.x.stacked = true; opts.scales.y.stacked = true;
     return { c: box, cfg: { type: 'bar', data: { labels: names, datasets: kinds.map((k, i) => dataset({ t: 'bar', label: k }, names.map((n) => totals[n][k] || 0), i)) }, options: opts } };
@@ -423,6 +443,7 @@ const KpiData = (() => {
       };
       fill(body,
         deptTabs.length > 1 ? h('div', { class: 'seg' }, (UI.has('KPI_VIEW_ALL') ? [h('a', { class: 'seg-btn', href: '#/kpi/team' }, '팀 전체')] : []).concat(deptTabs.map((x) => h('a', { class: 'seg-btn' + (x === dept ? ' on' : ''), href: '#/kpi/' + x.charAt(2) }, x)))) : null,
+        yearBar(),
         monthBar(list, mon, (m) => { mon = m; paintAll(); }),
         dyn);
       paintAll();
@@ -439,7 +460,7 @@ const KpiData = (() => {
     const month = h('select', { 'aria-label': '월 선택' }, h('option', { value: '' }, '전체 월'), MONTHS.map((x) => h('option', { value: String(x).padStart(2, '0') }, x + '월')));
     const status = h('select', { 'aria-label': '상태 선택' }, h('option', { value: '' }, '전체 상태'), STATUS.map((x) => h('option', { value: x }, x)));
     const list = h('div', null, UI.skeleton(3));
-    const year = new Date().getFullYear();
+    const year = viewYear();
     const load2 = () => {
       Api.call('kpiList', { year, dept, code, month: month.value ? year + '-' + month.value : '', status: status.value }).then((d) => {
         if (!alive()) return;
@@ -485,6 +506,7 @@ const KpiData = (() => {
         h('a', { class: 'back no-print', href: params.team === 'team' ? '#/kpi/team' : '#/kpi/' + params.team }, dept === TEAM ? '팀 전체 현황' : dept),
         h('h1', { class: 'post-h' }, metric.code + ' ' + metric.name),
         h('p', { class: 'sub' }, dept + (x && x.desc ? ' · ' + x.desc : '')),
+        yearBar(),
         h('div', { class: 'row-btns no-print' }, h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => window.print() }, '인쇄'),
           metric.code === 'C1' ? h('a', { class: 'btn ghost', href: '#/kpi/best' }, '우수개선현황') : null,
           metric.code === 'Q3' && !UI.has('GUEST') ? h('a', { class: 'btn ghost', href: '#/pallet' }, '팔레트 실적 목록') : null),
@@ -494,7 +516,7 @@ const KpiData = (() => {
         listed = true;
         if (UI.has('GUEST')) { /* 외부 열람: 건별 목록과 표준서 목록은 주지 않는다 */ }
         else if (LISTED.includes(metric.code)) activityList(extra, dept, metric.code, alive);
-        else if (metric.code === 'Q1' && dept !== TEAM) standardTable(extra, dept, alive);
+        else if (metric.code === 'Q1' && dept !== TEAM && T.year === thisYear()) standardTable(extra, dept, alive);
       }
     };
     app.replaceChildren(h('section', { class: 'section print-page' }, body));
@@ -520,12 +542,32 @@ const KpiData = (() => {
       const ymOf = (x) => year + '-' + String(x).padStart(2, '0');
       const closeBox = h('div', { class: 'toolbar no-print' });
       const cur = T.curMon;
-      const sel = h('select', { 'aria-label': '마감 월' }, MONTHS.filter((x) => x <= cur).map((x) => h('option', { value: ymOf(x), selected: x === cur }, x + '월')));
+      /* 기본 선택: 홈의 마감 할 일과 같이, 처음 마감한 달 뒤에서 마감 안 한 가장 이른 달. 없으면 아직 마감하지 않은 지난달, 지난달을 마감했으면 이번 달.
+         지난해를 볼 때는 마감 안 한 가장 늦은 달. */
+      const open = MONTHS.filter((x) => x <= cur && !closedSet.has(ymOf(x)));
+      const past = year < d.today.slice(0, 4);
+      const firstClosed = MONTHS.find((x) => closedSet.has(ymOf(x)));
+      const gap = firstClosed && MONTHS.find((x) => x > firstClosed && x < cur && !closedSet.has(ymOf(x)));
+      const pick = past ? (open[open.length - 1] || cur) : gap || (cur > 1 && !closedSet.has(ymOf(cur - 1)) ? cur - 1 : cur);
+      const sel = h('select', { 'aria-label': '마감 월' }, MONTHS.filter((x) => x <= cur).map((x) => h('option', { value: ymOf(x), selected: x === pick }, x + '월' + (closedSet.has(ymOf(x)) ? ' (마감)' : ''))));
+      const ask = async (name, ym) => {
+        if (name === 'kpiReopen') return confirm(ym + ' 월 마감을 해제할까요? 해제하면 다시 수정할 수 있고 실적이 다시 계산됩니다.');
+        const info = await Api.call('kpiCloseInfo', { ym });
+        const lines = [ym + ' 월을 마감할까요? 마감하면 그 달은 입력·확인·수정을 할 수 없고, 해제는 관리자만 할 수 있습니다.'];
+        if (!past && ym === d.today.slice(0, 7)) lines.push('주의: 아직 끝나지 않은 이번 달입니다.');
+        if (info.pending) lines.push('주의: 확인하지 않은 건이 ' + info.pending + '건 있습니다(' + Object.keys(info.byDept).map((x) => x + ' ' + info.byDept[x]).join(', ') + '). 마감하면 집계에서 빠집니다.');
+        return confirm(lines.join('\n\n'));
+      };
       const act = async (name) => {
-        try { await Api.call(name, { ym: sel.value }); UI.toast('처리했습니다.'); Router.render(); } catch (e) { UI.toast(e.message, true); }
+        const ym = sel.value;
+        try {
+          if (!(await ask(name, ym))) return;
+          await Api.call(name, { ym }); UI.toast('처리했습니다.'); Router.render();
+        } catch (e) { UI.toast(e.message, true); }
       };
       if (UI.has('KPI_TEAM') || UI.has('ADMIN')) {
         closeBox.append(h('span', { class: 'sub' }, '마감할 월'), sel);
+        if (!past && cur === 1 && yearBar()) closeBox.append(h('span', { class: 'sub' }, '작년 12월은 위의 조회 연도에서 지난해를 고르세요.'));
         if (UI.has('KPI_TEAM')) closeBox.append(h('button', { class: 'btn', type: 'button', onclick: () => act('kpiClose') }, '월 확인(마감)'));
         if (UI.has('ADMIN')) closeBox.append(h('button', { class: 'btn ghost', type: 'button', onclick: () => act('kpiReopen') }, '마감 해제'));
       }
@@ -594,6 +636,7 @@ const KpiData = (() => {
       };
       fill(body,
         guest ? null : h('div', { class: 'seg' }, [h('a', { class: 'seg-btn on', href: '#/kpi/team' }, '팀 전체')].concat(deptTabs.map((x) => h('a', { class: 'seg-btn', href: '#/kpi/' + x.charAt(2) }, x)))),
+        yearBar(),
         monthBar(list, selMon, (m) => { selMon = m; paintTop(); }),
         dyn,
         h('div', { class: 'row-btns no-print' }, guest ? null : h('a', { class: 'btn ghost', href: '#/kpi/meeting' }, '미팅용 보기'), h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => window.print() }, '인쇄')),
@@ -606,7 +649,7 @@ const KpiData = (() => {
         h('div', { class: 'm-only' }, chips, mlist));
       paintTop();
     };
-    app.replaceChildren(UI.hero('팀 전체 현황', new Date().getFullYear() + '년 ScoreCard'), h('section', { class: 'section' }, body));
+    app.replaceChildren(UI.hero('팀 전체 현황', viewYear() + '년 ScoreCard'), h('section', { class: 'section' }, body));
     load(alive, draw, body);
   });
 
