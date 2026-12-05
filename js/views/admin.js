@@ -338,6 +338,9 @@
       UI.field('CSV 파일 (QR장비_import.csv)', input), info, btn);
   }
 
+  /* 이관 실적 칸은 26년 10~12월분까지 올리고 나면 쓸 일이 없고, 다시 올리면 지난 숫자가 바뀐다. 2027-02-01부터 숨긴다(2026-12-05 결정). */
+  const historyOpen = (ymd) => ymd < '20270201';
+
   /* 이관 실적 파일(JSON): 월별 숫자와 건별 이력을 한 번에 올린다. 같은 월을 다시 올리면 그 월 내용이 바뀐다. */
   function historyBox() {
     let payload = null;
@@ -398,8 +401,8 @@
         d.nextExists ? h('p', { class: 'sub' }, d.nextYear + '년 파일이 준비되어 있습니다. 1월 1일부터 자동으로 새 파일을 씁니다.')
           : h('div', { class: 'row-btns' }, h('button', { class: 'btn', type: 'button', onclick: newYear(d.nextYear) }, d.nextYear + '년 KPI 파일 만들기'),
             h('span', { class: 'sub' }, '12월 말에 한 번 눌러 주세요. 실적은 비어 있는 상태로 시작합니다.')),
-        h('h2', { class: 'block-h' }, '이관 실적 올리기 (과거 월·월별 파일)'),
-        historyBox(),
+        historyOpen(today()) ? h('h2', { class: 'block-h' }, '이관 실적 올리기 (과거 월·월별 파일)') : null,
+        historyOpen(today()) ? historyBox() : null,
         h('h2', { class: 'block-h' }, 'QR장비점검 장비 목록'),
         qrImportBox(),
         h('h2', { class: 'block-h' }, '자동 백업'),
