@@ -62,7 +62,7 @@
       info.textContent = '등록하는 중입니다.';
       try {
         const r = await Api.call('importUsers', { rows });
-        info.textContent = '완료: 기존 사용자 ' + r.updated + '명 수정, 새 사용자 ' + r.added + '명 추가, 사진 ' + r.photos + '장 등록';
+        info.textContent = '완료: 기존 사용자 ' + r.updated + '명 수정, 새 사용자 ' + r.added + '명 추가, 사진 ' + r.photos + '장 등록' + (r.keptOff ? '. 사용 중지된 ' + r.keptOff + '명은 중지 상태를 그대로 두었습니다.' : '');
         App.refreshInit();
       } catch (e) { info.textContent = e.message; btn.disabled = false; }
     } }, '일괄 등록');
@@ -112,7 +112,7 @@
     let loaded = false;
     const box = h('details', { class: 'config', ontoggle: () => { if (box.open && !loaded) { loaded = true; load(); } } }, h('summary', null, '기타부서 가입 코드'),
       h('div', { class: 'narrow' },
-        h('p', { class: 'sub' }, '기타부서 직원은 로그인 화면의 "처음 가입하기"에서 사번(예: 201907B003), 이 가입 코드, 본인이 정할 비밀번호를 입력해 가입합니다. 보기 범위는 공지, 생산계획, 자료실 일부입니다.'),
+        h('p', { class: 'sub' }, '기타부서 직원은 로그인 화면의 "처음 가입하기"에서 사번(사원증에 적힌 그대로), 이 가입 코드, 본인이 정할 비밀번호를 입력해 가입합니다. 보기 범위는 공지, 생산계획, 자료실 일부입니다.'),
         UI.field('가입 코드', input, '공백 없이 4자 이상 30자 이하. 사내 공지나 안내문으로만 알려 주세요.'), state, info,
         h('div', { class: 'row-btns' },
           h('button', { class: 'btn', type: 'button', onclick: () => save(input.value.trim()) }, '저장'),
@@ -152,7 +152,7 @@
       h('p', { class: 'sub' }, '성명, 직급, 소속은 QR장비점검과 함께 쓰는 정보라 바꾸면 QR장비점검에도 반영됩니다.'),
       h('div', { class: 'row-btns' },
         h('button', { class: 'btn', type: 'button', onclick: save }, register ? '등록' : '저장'),
-        !register && h('button', { class: 'btn ghost', type: 'button', onclick: act('userReset', x.name + '님의 비밀번호를 사번으로 초기화할까요?') }, '비밀번호 초기화'),
+        !register && h('button', { class: 'btn ghost', type: 'button', onclick: act('userReset', x.name + '님의 비밀번호를 사번으로 초기화할까요? 그 사람은 모든 기기에서 다시 로그인해야 합니다.') }, '비밀번호 초기화'),
         !register && x.locked && h('button', { class: 'btn ghost', type: 'button', onclick: act('userUnlock') }, '잠금 해제'),
         !register && x.empNo !== d.me && h('button', { class: 'btn ghost', type: 'button', onclick: act('userActive', x.active ? stopMsg : '', { active: !x.active }) }, x.active ? '사용 중지' : '사용 재개'),
         h('button', { class: 'link', type: 'button', onclick: () => done(true) }, '닫기')));
@@ -378,9 +378,9 @@
         if (!confirm(ym + ' 월 마감을 해제할까요? 해제하면 다시 수정할 수 있고 실적이 다시 계산됩니다.')) return;
         try { await Api.call('kpiReopen', { ym }); UI.toast('마감을 해제했습니다.'); load(); } catch (e) { UI.toast(e.message, true); }
       };
-      const newYear = async () => {
-        if (!confirm(d.nextYear + '년 KPI 파일을 만들까요? 올해 목표·판정 기준, 선택지, 업로드 열 위치, 장비면허 명부를 옮기고 올해 실적은 전년실적으로 기록합니다.')) return;
-        try { const r = await Api.call('kpiNewYear', { year: d.nextYear }); UI.toast('만들었습니다. 목표 ' + r.targets + '행, 선택지 ' + r.options + '행, 면허명부 ' + r.license + '행'); load(); }
+      const newYear = (year) => async () => {
+        if (!confirm(year + '년 KPI 파일을 만들까요? 전년의 목표·판정 기준, 선택지, 업로드 열 위치, 장비면허 명부, 표준서를 옮기고 전년 실적을 기록합니다. 만든 뒤에 전년 파일에 넣는 내용은 따라오지 않습니다.')) return;
+        try { const r = await Api.call('kpiNewYear', { year }); UI.toast('만들었습니다. 목표 ' + r.targets + '행, 선택지 ' + r.options + '행, 면허명부 ' + r.license + '행'); load(); }
         catch (e) { UI.toast(e.message, true); }
       };
       const b = d.backup;
@@ -393,9 +393,11 @@
             h('span', { class: 'sub' }, closed ? '마감' : '열림'), closed && h('button', { class: 'link', type: 'button', onclick: reopen(ym) }, '마감 해제'));
         })),
         h('h2', { class: 'block-h' }, '신년도 KPI 파일'),
+        d.thisExists === false ? h('div', { class: 'row-btns' }, h('button', { class: 'btn', type: 'button', onclick: newYear(d.thisYear) }, d.thisYear + '년 KPI 파일 만들기'),
+          h('span', { class: 'sub' }, '올해 파일이 없어 KPI를 쓸 수 없습니다. 지금 만들어 주세요.')) : null,
         d.nextExists ? h('p', { class: 'sub' }, d.nextYear + '년 파일이 준비되어 있습니다. 1월 1일부터 자동으로 새 파일을 씁니다.')
-          : h('div', { class: 'row-btns' }, h('button', { class: 'btn', type: 'button', onclick: newYear }, d.nextYear + '년 KPI 파일 만들기'),
-            h('span', { class: 'sub' }, '12월 중에 한 번 눌러 주세요. 실적은 비어 있는 상태로 시작합니다.')),
+          : h('div', { class: 'row-btns' }, h('button', { class: 'btn', type: 'button', onclick: newYear(d.nextYear) }, d.nextYear + '년 KPI 파일 만들기'),
+            h('span', { class: 'sub' }, '12월 말에 한 번 눌러 주세요. 실적은 비어 있는 상태로 시작합니다.')),
         h('h2', { class: 'block-h' }, '이관 실적 올리기 (과거 월·월별 파일)'),
         historyBox(),
         h('h2', { class: 'block-h' }, 'QR장비점검 장비 목록'),
@@ -482,6 +484,7 @@
   });
 
   Router.add('/admin', (params, app, alive) => {
+    if (!canDashboard() && canAdminMenu()) { location.replace('#/manhour'); return; }
     if (!UI.hasAny(['ADMIN', 'VIEW_EXEC', 'KPI_TEAM'])) { app.replaceChildren(adminShell(null, UI.placeholder('권한이 없습니다'))); return; }
     const main = h('div', { class: 'admin-main' }, UI.skeleton(8));
     const side = h('nav', { class: 'admin-side', 'aria-label': '관리자 메뉴' }, h('p', { class: 'admin-side-h' }, UI.icon('gear'), '관리자 메뉴'),
@@ -501,6 +504,7 @@
           stat('#/admin/users', 'people', '사용 중 직원', d.users.active + '명', d.users.locked ? 'bad' : ''),
           d.usage ? stat('#/admin/usage', 'clock', '이번 주 접속', d.usage.week + ' / ' + d.usage.total + '명') : null,
           d.errors === null || d.errors === undefined ? null : stat('#/admin/data', 'gear', '최근 7일 오류', d.errors + '건', d.errors ? 'warn' : '')),
+        d.backupWarn ? h('p', { class: 'note' }, d.backupWarn + ' ', h('a', { href: '#/admin/data' }, '데이터 관리에서 확인')) : null,
         d.users.locked ? h('p', { class: 'note' }, '로그인 잠금 상태 직원이 ' + d.users.locked + '명 있습니다. 사용자 관리에서 잠금을 풀 수 있습니다.') : null,
         h('div', { class: 'panel-grid' },
           h('div', { class: 'panel' }, UI.cardHead('chart', '직별 이번 달 KPI 달성 비율', '#/admin/kpi'), h('div', { class: 'chart-area' }, canvas)),

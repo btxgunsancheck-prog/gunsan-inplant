@@ -37,6 +37,47 @@ const Home3D = (() => {
   };
 })();
 
+/* 홈의 오늘·다음 생산일 라인별 대수(2026-12-05). 로그인 응답을 늦추지 않도록 홈을 그린 뒤 따로 받고, 5분 동안 다시 묻지 않는다. */
+const HomePlan = (() => {
+  let memo = null;
+  const pad = (n) => String(n).padStart(2, '0');
+  const label = (date) => Number(date.slice(5, 7)) + '/' + Number(date.slice(8)) + '(' + '일월화수목금토'[new Date(date + 'T00:00:00').getDay()] + ')';
+  async function read(today) {
+    const ym = today.slice(0, 7);
+    const first = await Api.call('planGet', { ym });
+    const days = Object.assign({}, first.plan && first.plan.days);
+    let next = Object.keys(days).sort().find((d) => d > today);
+    const later = first.months.map((m) => m.ym).filter((m) => m > ym).sort()[0];
+    if (!next && later) {
+      const second = await Api.call('planGet', { ym: later });
+      Object.assign(days, second.plan && second.plan.days);
+      next = Object.keys(days).sort().find((d) => d > today);
+    }
+    if (!days[today] && !next) return [];
+    return [{ name: '오늘', date: today, v: days[today] }].concat(next ? [{ name: '다음 생산일', date: next, v: days[next] }] : []);
+  }
+  function draw(box, rows) {
+    if (!rows.length) return;
+    fill(box, UI.cardHead('calendar', '생산계획', '#/plan'),
+      rows.map((r) => h('div', { class: 'hp-row' }, h('span', { class: 'hp-day' }, h('strong', null, r.name), ' ' + label(r.date)),
+        r.v ? h('span', { class: 'hp-lines' }, Plan.LINES.map((l, i) => h('span', null, l.label, h('strong', null, String(r.v[i])))),
+          h('span', null, '합계', h('strong', null, String(r.v.reduce((a, b) => a + b, 0)))))
+          : h('span', { class: 'sub' }, '계획 없음'))));
+    box.hidden = false;
+  }
+  return {
+    tile(empNo) {
+      const now = new Date();
+      const today = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+      const box = h('div', { class: 'tile span4 t-plan', hidden: true });
+      const key = empNo + today;
+      if (memo && memo.key === key && Date.now() - memo.at < 300000) draw(box, memo.rows);
+      else read(today).then((rows) => { memo = { key, at: Date.now(), rows }; draw(box, rows); }, () => { /* 못 받으면 홈은 그대로 두고 이 칸만 숨긴다 */ });
+      return box;
+    }
+  };
+})();
+
 /* 달성 비율 막대 한 줄 */
 function rateBar(label, href, k) {
   const total = k.G + k.Y + k.R;
@@ -56,10 +97,15 @@ Router.add('/', (params, app) => {
     : UI.empty(empty, 'board', true));
   const tasks = [];
   const task = (href, label, value, hot) => h('a', { class: 'task', href }, h('span', null, label), h('strong', { class: hot ? 'hot' : '' }, value));
+  if (home.kpiMissing && UI.has('ADMIN')) tasks.push(task('#/admin/data', home.kpiMissing + '년 KPI 파일 만들기', '필요', true));
   if (u.perms.some((p) => p.startsWith('KPI_CHECK:'))) tasks.push(task('#/kpi/pending', 'KPI 확인 대기', (home.pending || 0) + '건', home.pending > 0));
   if (UI.has('UPLOAD_ABNORMAL')) tasks.push(task('#/kpi/upload', '오늘 이상발생 업로드', home.abnormalToday ? '완료' : '미업로드', !home.abnormalToday));
   if (UI.has('UPLOAD_INVENTORY')) tasks.push(task('#/kpi/upload', '이번 달 순환재고 업로드', home.inventoryThisMonth ? '완료' : '미업로드', !home.inventoryThisMonth));
-  if (UI.has('KPI_TEAM')) tasks.push(task('#/kpi/team', '이번 달 월 마감', home.closedThisMonth ? '완료' : '미완료', !home.closedThisMonth));
+  const ct = home.closeTask;
+  if (UI.has('KPI_TEAM') && ct) {
+    const name = (ct.ym.slice(0, 4) === String(new Date().getFullYear()) ? '' : ct.ym.slice(0, 4) + '년 ') + Number(ct.ym.slice(5)) + '월 마감';
+    tasks.push(task('#/kpi/team', name, ct.done ? '완료' : '미완료' + (ct.more ? ' (외 ' + ct.more + '개월)' : ''), !ct.done));
+  }
   if (home.mhCapaDone !== undefined) tasks.push(task('#/manhour', '이번 달 생산 CAPA 입력', home.mhCapaDone ? '완료' : '미입력', !home.mhCapaDone));
   (home.awardTodo || []).forEach((t) => tasks.push(task(t.href, t.label, t.value, true)));
 
@@ -110,6 +156,7 @@ Router.add('/', (params, app) => {
     top,
     pushBanner,
     h('section', { class: 'home-grid' },
+      HomePlan.tile(u.empNo),
       h('div', { class: 'tile t-kpi' }, UI.cardHead('chart', home.kpiMonth ? '마감월(' + Number(home.kpiMonth.slice(5, 7)) + '월) KPI' : '마감월 KPI', kpiLink),
         depts.length ? [
           h('p', { class: 'big-rate' }, h('strong', null, UI.num(teamPct, '%')), h('span', { class: 'sub' }, depts.length > 1 ? '팀 전체 달성 비율' : depts[0] + ' 달성 비율')),

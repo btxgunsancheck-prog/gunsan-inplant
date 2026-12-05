@@ -13,13 +13,16 @@
         h('span', { class: 'sub' }, UI.dateOnly(s.created) + (s.photoCount ? ' · 사진 ' + s.photoCount : ''))))));
   }
 
-  function catPicker() {
-    let value = '';
+  function catPicker(first, onPick) {
+    let value = first || '';
     const box = h('div', { class: 'chips-pick', role: 'radiogroup', 'aria-label': '분류' });
-    const paint = () => box.replaceChildren(...CATS.map((c) => h('button', { type: 'button', class: 'pick' + (c === value ? ' on' : ''), role: 'radio', 'aria-checked': String(c === value), onclick: () => { value = c; paint(); } }, c)));
+    const paint = () => box.replaceChildren(...CATS.map((c) => h('button', { type: 'button', class: 'pick' + (c === value ? ' on' : ''), role: 'radio', 'aria-checked': String(c === value), onclick: () => { value = c; paint(); if (onPick) onPick(c); } }, c)));
     paint();
     return { el: box, get value() { return value; } };
   }
+
+  /* 쓰던 건의는 화면을 옮겨도 남게 메모리에만 둔다. 건의 내용은 기기에 저장하지 않으므로 새로고침하면 지워진다. */
+  let typing = {};
 
   function statusBox() {
     let items = [];
@@ -41,9 +44,10 @@
       app.replaceChildren(UI.hero('건의사항', '열람 전용 계정은 건의를 등록할 수 없습니다.'));
       return;
     }
-    const title = h('input', { required: true, maxlength: 200, placeholder: '제목을 입력해 주세요' });
-    const body = h('textarea', { rows: 8, required: true, maxlength: 5000, placeholder: '내용을 입력해 주세요' });
-    const cat = catPicker();
+    if (typing.owner !== App.user.empNo) typing = { owner: App.user.empNo };
+    const title = h('input', { required: true, maxlength: 200, placeholder: '제목을 입력해 주세요', value: typing.title || '', oninput: (e) => { typing.title = e.target.value; } });
+    const body = h('textarea', { rows: 8, required: true, maxlength: 5000, placeholder: '내용을 입력해 주세요', value: typing.body || '', oninput: (e) => { typing.body = e.target.value; } });
+    const cat = catPicker(typing.cat, (c) => { typing.cat = c; });
     const picker = PhotoPicker(3, '사진');
     const btn = h('button', { class: 'btn', type: 'submit' }, '건의 등록');
     const form = h('form', { class: 'form-grid write-form', onsubmit: async (e) => {
@@ -53,6 +57,7 @@
       let res;
       try { res = await Api.call('suggestSave', { category: cat.value, title: title.value, body: body.value }); }
       catch (err) { UI.toast(err.message, true); btn.disabled = false; return; }
+      typing = {};
       const finish = () => { UI.toast('건의를 등록했습니다.'); Router.go('/suggest/view/' + res.id); };
       const jobs = picker.files.map((file) => ({ file }));
       if (jobs.length) sendPhotos(jobs, res.ticket, progress, finish); else finish();

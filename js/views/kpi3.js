@@ -12,6 +12,9 @@
   const ymOptions = () => {
     const d = new Date(), out = [];
     for (let m = d.getMonth() + 1; m >= 1; m--) out.push(d.getFullYear() + '-' + pad(m));
+    /* 지난해 파일이 있으면 지난해 달도 고를 수 있다(1월에 작년 12월 입력). 마감된 달은 서버가 막는다. */
+    const prev = d.getFullYear() - 1;
+    if ((App.home.kpiYears || []).includes(String(prev))) for (let m = 12; m >= 1; m--) out.push(prev + '-' + pad(m));
     return out;
   };
   const inputDepts = () => (UI.has('KPI_MANAGER') ? KpiData.DEPTS : KpiData.DEPTS.filter((x) => UI.has('KPI_CHECK:' + x)));
@@ -83,7 +86,8 @@
             h('thead', null, h('tr', null, ['번호', '공정', '제목', '구분', '일자', ''].map((x) => h('th', null, x)))),
             h('tbody', null, d.rows.map((r) => h('tr', null, [0, 2, 3, 4, 5].map((i) => h('td', null, r.v[i])),
               h('td', null, d.canEdit && h('button', { class: 'link', type: 'button', onclick: async () => {
-                try { await Api.call('standardDelete', { rowNo: r.rowNo }); load(); } catch (e) { UI.toast(e.message, true); }
+                if (!confirm('표준서 "' + r.v[3] + '"(' + r.v[4] + ', ' + r.v[5] + ')을 지울까요? 지우면 되돌릴 수 없습니다.')) return;
+                try { await Api.call('standardDelete', { rowNo: r.rowNo, expect: r.v.slice(0, 6) }); load(); } catch (e) { UI.toast(e.message, true); load(); }
               } }, '삭제'))))))));
       }, (e) => { if (alive()) body.replaceChildren(UI.error(e.message, load)); });
     };
@@ -100,8 +104,13 @@
     const ymSel = UI.select('ym', ymOptions(), thisYm());
     const tabs = h('div', { class: 'tabs center-tabs' });
     const body = h('div');
+    /* 습숙표에 저장하지 않은 입력이 있으면 월·직·탭을 바꾸기 전에 묻는다. */
+    const mayLeave = () => !body.dirty || confirm('저장하지 않은 습숙표 입력이 있습니다. 버리고 옮길까요?');
+    let shown = { dept: deptSel.value, ym: ymSel.value };
     const paint = () => {
-      tabs.replaceChildren(...Object.keys(names).map((c) => h('button', { type: 'button', class: 'tab' + (c === code ? ' on' : ''), onclick: () => { code = c; paint(); } }, names[c])));
+      body.dirty = false;
+      shown = { dept: deptSel.value, ym: ymSel.value };
+      tabs.replaceChildren(...Object.keys(names).map((c) => h('button', { type: 'button', class: 'tab' + (c === code ? ' on' : ''), onclick: () => { if (c !== code && mayLeave()) { code = c; paint(); } } }, names[c])));
       body.replaceChildren(UI.skeleton(4));
       /* 장비면허·표준서는 월과 상관없는 명부라 월 선택을 막는다. 장비면허는 소속을 표 안에서 고른다. */
       ymSel.disabled = code === 'Q1' || code === 'P2';
@@ -113,7 +122,7 @@
         if (code === 'P1') window.P1Grid(body, ymSel.value, deptSel.value, d, alive); else p3Form(body, ymSel.value, deptSel.value, d, alive);
       }, (e) => { if (alive()) body.replaceChildren(UI.error(e.message, paint)); });
     };
-    deptSel.onchange = paint; ymSel.onchange = paint;
+    deptSel.onchange = ymSel.onchange = () => { if (mayLeave()) paint(); else { deptSel.value = shown.dept; ymSel.value = shown.ym; } };
     app.replaceChildren(UI.hero('월 입력(직장)', '직장 입력형 지표: 다기능 습숙도, 장비면허, 교육이행, 표준서'), h('section', { class: 'section' }, h('div', { class: 'wrap wide' },
       h('div', { class: 'toolbar center-tools no-print' }, deptSel, ymSel), h('div', { class: 'no-print' }, tabs), body)));
     paint();

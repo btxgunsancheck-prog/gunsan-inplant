@@ -185,7 +185,7 @@ Router.add('/account/push', (params, app, alive) => {
     else if (st === 'unsupported') parts.push(h('p', { class: 'sub' }, '이 브라우저는 알림을 지원하지 않습니다. 크롬이나 홈 화면에 추가한 앱을 이용해 주세요.'));
     else if (st === 'denied') parts.push(h('p', { class: 'work-note' }, '알림이 차단되어 있습니다. 휴대폰 설정에서 이 앱(또는 브라우저)의 알림을 허용한 뒤 다시 들어와 주세요.'));
     else {
-      parts.push(h('p', { class: 'sub' }, '알림이 ' + (sayOn ? '켜져 있습니다.' : '꺼져 있습니다.') + ' 새 공지사항, 건의사항, 우수사원 할 일이 생기면 휴대폰으로 알려 드립니다.'));
+      parts.push(h('p', { class: 'sub' }, '알림이 ' + (sayOn ? '켜져 있습니다.' : '꺼져 있습니다.') + ' 새 공지사항, 건의사항, 우수사원 할 일이 생기면 휴대폰으로 알려 드립니다. 직장에게는 확인할 KPI 실적이 등록될 때도 알립니다.'));
       const btn = h('button', { class: 'btn' + (sayOn ? ' ghost' : ''), type: 'button', onclick: async () => {
         msg.textContent = '';
         btn.disabled = true;
@@ -203,7 +203,7 @@ Router.add('/account/push', (params, app, alive) => {
     }
     box.replaceChildren(...parts, msg);
   };
-  app.replaceChildren(UI.hero('휴대폰 알림', '공지, 건의, 우수사원 할 일을 휴대폰으로 받습니다.'), h('div', { class: 'section' }, box));
+  app.replaceChildren(UI.hero('휴대폰 알림', '공지, 건의, 우수사원 할 일, KPI 확인 대기를 휴대폰으로 받습니다.'), h('div', { class: 'section' }, box));
   draw();
 });
 

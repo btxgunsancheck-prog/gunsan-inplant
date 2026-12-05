@@ -1,4 +1,5 @@
-/* 저장소와 서버 통신. 동시 요청 3개, BUSY와 통신 오류는 1, 2, 4초 간격으로 재시도한다. */
+/* 저장소와 서버 통신. 동시 요청 3개, BUSY와 통신 오류는 1, 2, 4초 간격으로 재시도한다.
+   요청마다 번호(reqId)를 붙여 다시 보내도 서버가 한 번만 저장하게 하고, 응답이 너무 늦으면 기다리기를 멈춘다. */
 const PREFIX = 'gi_';
 
 const Store = {
@@ -39,25 +40,55 @@ const Api = (() => {
   const queue = [];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  async function once(action, payload) {
-    const res = await fetch(window.APP_CONFIG.API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action, token: Store.get('token'), payload: payload || {} })
-    });
-    return res.json();
+  /* 응답을 기다리는 시간(밀리초). 큰 파일과 오래 걸리는 계산은 서버 한도(6분)에 가깝게 기다린다. */
+  const WAIT = 60000, PHOTO_WAIT = 120000, LONG_WAIT = 330000;
+  const PHOTO = /^(photoUpload|photoDraft|photoAttach|licensePhotoAdd|kpiPhoto|suggestPhoto|licensePhoto)$/;
+  const LONG = /^(libraryUpload|libraryFile|planFile|uploadOriginal|uploadFile|uploadSave|uploadInventory|historyImport|importUsers|qrImport|licenseImport|mhImport|mhMonthImport|mhContractImport|kpiNewYear|kpiReopen|targetSave)$/;
+  const waitFor = (action) => (LONG.test(action) ? LONG_WAIT : PHOTO.test(action) ? PHOTO_WAIT : WAIT);
+
+  /* 실패로 끝난 요청의 번호를 잠시 기억한다. 사람이 같은 내용으로 다시 눌러도 서버가 두 번 저장하지 않는다(서버 기억 10분). */
+  const unsure = new Map();
+  const signOf = (action, body) => {
+    let x = 2166136261;
+    for (let i = 0; i < body.length; i++) x = Math.imul(x ^ body.charCodeAt(i), 16777619) >>> 0;
+    return action + ':' + body.length + ':' + x;
+  };
+  const newId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+
+  async function once(action, body, reqId) {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), waitFor(action));
+    try {
+      const res = await fetch(window.APP_CONFIG.API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: '{"action":' + JSON.stringify(action) + ',"token":' + JSON.stringify(Store.get('token')) + ',"reqId":' + JSON.stringify(reqId) + ',"payload":' + body + '}',
+        signal: stop.signal
+      });
+      return await res.json();
+    } catch (e) {
+      if (stop.signal.aborted) throw new ApiError('TIMEOUT', '응답이 늦어 기다리기를 멈췄습니다. 저장하던 중이었다면 목록을 먼저 확인해 주세요.');
+      return null;
+    } finally { clearTimeout(timer); }
   }
 
   async function attempt(action, payload) {
+    const body = JSON.stringify(payload || {});
+    const sign = signOf(action, body);
+    const kept = unsure.get(sign);
+    const reqId = kept && Date.now() - kept.t < 540000 ? kept.id : newId();
+    const keep = () => unsure.set(sign, { id: reqId, t: Date.now() });
     for (let i = 0; ; i++) {
       let json = null;
-      try { json = await once(action, payload); } catch (e) { json = null; }
-      if (json && json.ok) return json.data;
+      try { json = await once(action, body, reqId); } catch (e) { keep(); throw e; }
+      if (json && json.ok) { unsure.delete(sign); return json.data; }
       if (json && json.code !== 'BUSY') {
+        unsure.delete(sign);
         if (json.code === 'AUTH_EXPIRED') App.expired();
         throw new ApiError(json.code, json.message);
       }
       if (i >= DELAYS.length) {
+        keep();
         throw new ApiError(json ? 'BUSY' : 'ERROR', json ? json.message : '통신이 원활하지 않습니다. 잠시 후 다시 시도해 주세요.');
       }
       await sleep(DELAYS[i]);
