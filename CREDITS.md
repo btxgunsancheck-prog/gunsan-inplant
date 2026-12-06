@@ -17,6 +17,8 @@
 | 생산계획 엑셀 읽기 | SheetJS(xlsx 0.18.5, cdnjs에서 필요할 때만 불러옴) | https://sheetjs.com | Apache-2.0 |
 | 차트 | Chart.js | https://www.chartjs.org | MIT |
 | 3D 창고 영상 원본 | Three.js | https://threejs.org | MIT |
+| game/picker/lib/phaser.min.js (피킹 게임 엔진, 3.90.0) | Phaser 3 | https://phaser.io | MIT |
+| 피킹 게임 그림(선반·상품·작업자·시상대) | 코드로 직접 그린 도형 | 군산 사내물류팀 사이트 자체 제작 | 팀 소유 |
 | assets/home/hero-dock.jpg (홈 배너·3D 영상 바탕: 군산 공장 하역장 캐노피 사진을 흐리고 밝게 처리) | 군산 공장 현장 사진 | 군산 사내물류팀 촬영·제공 | 팀 제공 |
 
 unDraw 그림은 사이트 색(#2f62e0)으로 바꿔 사용했습니다.
