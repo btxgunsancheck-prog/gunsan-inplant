@@ -1292,7 +1292,7 @@
       m.add(txt(this, 58, py + 38, rk.id, 26, HEX(C.bg), { fontStyle: 'bold' }).setOrigin(0.5));
       m.add(txt(this, 90, py + 38, '선반', 24, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5));
       m.add(makeButton(this, 448, py + 37, 120, 64, '닫기', { fill: C.navy2, size: 22, radius: 12 }, () => this.closeModal()));
-      m.add(txt(this, W / 2, py + 97, '상품을 고르고 수량을 정한 뒤 [담기]', 17, '#5b6b85').setOrigin(0.5));
+      m.add(txt(this, W / 2, py + 97, this.mode === 'ta' ? '주문서의 위치와 규격을 확인해 [담기]' : '상품을 고르고 수량을 정한 뒤 [담기]', 17, '#5b6b85').setOrigin(0.5));
 
       const st = { sel: -1, qty: 1 };
       const marks = [];
@@ -1313,7 +1313,7 @@
           txt(this, cx, cy + 40, p.name, 20, HEX(C.ink), { fontStyle: 'bold' }).setOrigin(0.5),
           txt(this, cx, cy + 72, p.code, 24, HEX(variantColor(p.variant)), { fontStyle: 'bold' }).setOrigin(0.5),
           z]);
-        // 주문에 있는 상품이면 남은 개수를 알려 준다
+        // 주문에 있는 상품이면 남은 개수를 알려 준다. 타임어택은 정답이 되므로 알리지 않고, 다 담은 표시만 한다
         const tg = this.add.graphics();
         const tt = txt(this, cx + w / 2 - 18, cy - h / 2 + 16, '', 16, '#ffffff', { fontStyle: '800' }).setOrigin(1, 0.5);
         const mark = () => {
@@ -1321,6 +1321,7 @@
           tg.clear();
           if (!line) return;
           const left = line.qty - line.picked;
+          if (left && this.mode === 'ta') { tt.setText(''); return; }
           tt.setText(left ? '주문 ' + left + '개' : '담기 완료');
           tg.fillStyle(left ? C.blue : C.green, 1); tg.fillRoundedRect(cx + w / 2 - 26 - tt.width, cy - h / 2 + 4, tt.width + 16, 24, 12);
         };
