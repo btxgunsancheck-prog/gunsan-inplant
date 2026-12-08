@@ -1,5 +1,5 @@
 /* INPLANT PICKER - 사내물류 피킹 게임
- * 창고·선반·지게차·처음 화면 큰 그림은 Blender로 미리 구운 WebP(assets/), 상품 아이콘과 화면 글자·버튼은 코드로 그린다.
+ * 창고·선반·지게차·처음 화면 큰 그림과 상품·상태 아이콘(atlas)은 Blender로 미리 구운 WebP(assets/), 패널·글자·버튼은 코드로 그린다.
  * 홈페이지 로그인 정보(같은 사이트 저장소의 토큰)로 기록을 서버에 남기고, 타임어택 점수로 월간 순위를 매긴다(2026-12-06).
  * 외부 열람·기타부서(GUEST)와 열람 전용(VIEW_EXEC) 계정은 게임만 하고 기록은 남기지 않는다.
  * 3D 그림판(2026-12-07 STEP 3): 게임 규칙은 예전 평면 지도 좌표(논리 좌표)로만 계산하고,
@@ -217,8 +217,12 @@
       g.clear();
       g.fillStyle(0x000000, 0.22);
       g.fillRoundedRect(-w / 2, -h / 2 + 5, w, h, r);
+      const top = -h / 2 + (pressed ? 4 : 0);
       g.fillStyle(c.disabled ? 0x7d8ba1 : c.fill, 1);
-      g.fillRoundedRect(-w / 2, -h / 2 + (pressed ? 4 : 0), w, h, r);
+      g.fillRoundedRect(-w / 2, top, w, h, r);
+      g.fillStyle(0xffffff, 0.14); g.fillRoundedRect(-w / 2 + 2, top + 2, w - 4, h * 0.42, { tl: r - 2, tr: r - 2, bl: 0, br: 0 });
+      g.fillStyle(0x000000, 0.18); g.fillRoundedRect(-w / 2 + 2, top + h - 9, w - 4, 7, { tl: 0, tr: 0, bl: r - 2, br: r - 2 });
+      g.lineStyle(1.2, 0xffffff, 0.32); g.strokeRoundedRect(-w / 2 + 1, top + 1, w - 2, h - 2, r - 1);
       if (opts.stroke) { g.lineStyle(2, opts.stroke, 1); g.strokeRoundedRect(-w / 2, -h / 2 + (pressed ? 4 : 0), w, h, r); }
       t.y = (pressed ? 4 : 0) + (opts.labelY || 0);
       t.setAlpha(c.disabled ? 0.75 : 1);
@@ -239,100 +243,66 @@
     return c;
   }
 
-  // ===== 그림 만들기 (상품 아이콘) =====
-  function drawIcon(g, shape, v, S) {
-    const s = S / 100, k = v === 1 ? 0.8 : 1.0;
-    const P = (x, y) => ({ x: (50 + (x - 50) * k) * s, y: (50 + (y - 50) * k) * s });
-    const R = (r) => r * k * s;
-    const steel = 0xaab9cd, steelD = 0x4f607b, steelL = 0xdce5f1, hole = 0xeef3fa;
-    const tag = variantColor(v);
-    const rectPP = (x1, y1, x2, y2, fill) => {
-      const a = P(x1, y1), b = P(x2, y2);
-      g.fillStyle(fill, 1); g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-      g.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+  // ===== 상품 아이콘 =====
+  // 구운 2.5D 그림(atlas의 p_*)에 구분 점(파랑=1번 규격, 주황=2번 규격)을 얹어 'ico_상품' 그림을 만든다
+  function makeProductIcon(scene, p) {
+    const key = 'ico_' + p.id, S = 160;
+    if (scene.textures.exists(key)) return;
+    const f = scene.textures.getFrame('atlas', 'p_' + p.id);
+    const tex = scene.textures.createCanvas(key, S, S);
+    const ctx = tex.getContext();
+    ctx.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, S, S);
+    ctx.beginPath(); ctx.arc(S * 0.86, S * 0.14, S * 0.09, 0, Math.PI * 2);
+    ctx.fillStyle = HEX(variantColor(p.variant)); ctx.fill();
+    ctx.lineWidth = S * 0.028; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    tex.refresh();
+  }
+  const icon = (scene, x, y, name, size) => scene.add.image(x, y, 'atlas', 'i_' + name).setDisplaySize(size, size);
+  /* 숫자 폭을 일정하게(tabular-nums 대신): 캔버스 글자에는 설정이 없어 한 글자씩 같은 간격으로 놓는다 */
+  function digits(scene, x, y, size, color, unit) {
+    const c = scene.add.container(x, y);
+    const style = { fontStyle: '800' };
+    const probe = txt(scene, 0, 0, '0', size, color, style);
+    const dw = Math.ceil(probe.width * 2) / 2;
+    probe.destroy();
+    const chars = [];
+    let u = null, cur = null, col = color;
+    if (unit) { u = txt(scene, 0, size * 0.1, unit, Math.round(size * 0.62), UI.sub, { fontStyle: 'bold' }).setOrigin(0, 0.5); c.add(u); }
+    c.set = (str) => {
+      if (str === cur) return c;
+      cur = str;
+      const widths = [...str].map((ch) => (ch >= '0' && ch <= '9' ? dw : dw * 0.5));
+      let cx = -(widths.reduce((a, b) => a + b, 0) + (u ? u.width + 2 : 0)) / 2;
+      while (chars.length < str.length) { const t = txt(scene, 0, 0, '', size, col, style).setOrigin(0.5); chars.push(t); c.add(t); }
+      chars.forEach((t, i) => {
+        if (i >= str.length) { t.setVisible(false); return; }
+        if (t.text !== str[i]) t.setText(str[i]);
+        t.setVisible(true); t.x = cx + widths[i] / 2; cx += widths[i];
+      });
+      if (u) u.x = cx + 2;
+      c.value = str;
+      return c;
     };
-    const circ = (x, y, r, fill, stroke) => {
-      const a = P(x, y);
-      if (fill != null) { g.fillStyle(fill, 1); g.fillCircle(a.x, a.y, R(r)); }
-      if (stroke) g.strokeCircle(a.x, a.y, R(r));
-    };
-    g.lineStyle(Math.max(2, R(2.6)), steelD, 1);
-    switch (shape) {
-      case 'bolt': {
-        rectPP(14, 28, 36, 72, steel);
-        const l1 = P(14, 42), l2 = P(36, 42), l3 = P(14, 58), l4 = P(36, 58);
-        g.lineBetween(l1.x, l1.y, l2.x, l2.y); g.lineBetween(l3.x, l3.y, l4.x, l4.y);
-        rectPP(36, 40, 88, 60, steelL);
-        for (let x = 42; x < 86; x += 6) { const a = P(x, 40), b = P(x + 3, 60); g.lineBetween(a.x, a.y, b.x, b.y); }
-        break;
-      }
-      case 'nut': {
-        const pts = [];
-        for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; pts.push(P(50 + Math.cos(a) * 38, 50 + Math.sin(a) * 38)); }
-        g.fillStyle(steel, 1); g.fillPoints(pts, true); g.strokePoints(pts, true);
-        g.lineStyle(Math.max(2, R(2)), steelL, 1); circ(50, 50, 27, null, true);
-        g.lineStyle(Math.max(2, R(2.6)), steelD, 1); circ(50, 50, 14, hole, true);
-        break;
-      }
-      case 'washer': {
-        circ(50, 50, 36, steel, true);
-        g.lineStyle(Math.max(2, R(2)), steelL, 1); circ(50, 50, 28, null, true);
-        g.lineStyle(Math.max(2, R(2.6)), steelD, 1); circ(50, 50, 17, hole, true);
-        break;
-      }
-      case 'bearing': {
-        circ(50, 50, 40, steel, true);
-        circ(50, 50, 31, 0x34445e, false);
-        for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; circ(50 + Math.cos(a) * 24, 50 + Math.sin(a) * 24, 5.5, steelL, false); }
-        circ(50, 50, 17, steel, true);
-        circ(50, 50, 10, hole, true);
-        break;
-      }
-      case 'gear': {
-        const n = v === 1 ? 9 : 14, ro = 40, ri = 32, pts = [];
-        for (let i = 0; i < n; i++) {
-          const a0 = i / n * Math.PI * 2, st = Math.PI * 2 / n;
-          [[ri, 0], [ro, 0.18], [ro, 0.48], [ri, 0.66]].forEach(([rr, f]) => pts.push(P(50 + Math.cos(a0 + st * f) * rr, 50 + Math.sin(a0 + st * f) * rr)));
-        }
-        g.fillStyle(steel, 1); g.fillPoints(pts, true); g.strokePoints(pts, true);
-        g.lineStyle(Math.max(2, R(2)), steelL, 1); circ(50, 50, 22, null, true);
-        g.lineStyle(Math.max(2, R(2.6)), steelD, 1); circ(50, 50, 10, hole, true);
-        break;
-      }
-      case 'spring': {
-        const n = v === 1 ? 7 : 11, pts = [];
-        for (let i = 0; i <= n; i++) pts.push(P(16 + i * (68 / n), i % 2 ? 26 : 74));
-        g.lineStyle(R(7), steelD, 1); g.strokePoints(pts, false);
-        g.lineStyle(R(3.5), steelL, 1); g.strokePoints(pts, false);
-        g.lineStyle(R(7), steelD, 1);
-        const a = P(8, 74), b = P(16, 74), c2 = P(84, n % 2 ? 26 : 74), d = P(92, n % 2 ? 26 : 74);
-        g.lineBetween(a.x, a.y, b.x, b.y); g.lineBetween(c2.x, c2.y, d.x, d.y);
-        break;
-      }
-      case 'filter': {
-        const a = P(28, 22), b = P(72, 86);
-        g.fillStyle(tag, 1); g.fillRoundedRect(a.x, a.y, b.x - a.x, b.y - a.y, R(7)); g.strokeRoundedRect(a.x, a.y, b.x - a.x, b.y - a.y, R(7));
-        rectPP(32, 12, 68, 24, steel);
-        rectPP(28, 46, 72, 60, 0xffffff);
-        g.lineStyle(Math.max(2, R(2)), 0xffffff, 0.5);
-        for (let x = 36; x <= 64; x += 7) { const p1 = P(x, 64), p2 = P(x, 82); g.lineBetween(p1.x, p1.y, p2.x, p2.y); }
-        break;
-      }
-      case 'hose': {
-        const cc = P(50, 52), r = R(27), a0 = Math.PI * 0.3, a1 = Math.PI * 1.95;
-        g.lineStyle(R(13), 0x2b3645, 1); g.beginPath(); g.arc(cc.x, cc.y, r, a0, a1, false); g.strokePath();
-        g.lineStyle(R(3.5), tag, 1); g.beginPath(); g.arc(cc.x, cc.y, r, a0, a1, false); g.strokePath();
-        g.lineStyle(Math.max(2, R(2.6)), steelD, 1);
-        [a0, a1].forEach((a) => {
-          const x = cc.x + Math.cos(a) * r, y = cc.y + Math.sin(a) * r, q = R(9);
-          g.fillStyle(0xd4a72c, 1); g.fillRect(x - q, y - q, q * 2, q * 2); g.strokeRect(x - q, y - q, q * 2, q * 2);
-        });
-        break;
-      }
+    c.tint = (v) => { if (v !== col) { col = v; chars.forEach((t) => t.setColor(v)); } return c; };
+    return c;
+  }
+  /* 선반 그림 모양을 따라가는 파란 테두리(선택 표시). 한 번 만들어 두고 다시 쓴다 */
+  function outlineTexture(scene, name) {
+    const key = 'ol_' + name;
+    if (scene.textures.exists(key)) return key;
+    const src = scene.textures.get('v3d_' + name).getSourceImage();
+    const P = 8, w = src.width + P * 2, h = src.height + P * 2;
+    const tex = scene.textures.createCanvas(key, w, h);
+    const ctx = tex.getContext();
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * Math.PI * 2;
+      ctx.drawImage(src, P + Math.cos(a) * 5, P + Math.sin(a) * 5);
     }
-    // 구분 표시(파랑=1번, 주황=2번)
-    g.fillStyle(tag, 1); g.fillCircle(S * 0.85, S * 0.15, S * 0.1);
-    g.lineStyle(S * 0.025, 0xffffff, 1); g.strokeCircle(S * 0.85, S * 0.15, S * 0.1);
+    ctx.globalCompositeOperation = 'source-in'; ctx.fillStyle = '#4d91ff'; ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'destination-out'; ctx.drawImage(src, P, P);
+    ctx.globalCompositeOperation = 'source-over';
+    tex.refresh();
+    return key;
   }
 
   // ===== 시작 준비 장면 =====
@@ -341,15 +311,10 @@
     preload() {
       V3.preload(this, 'assets/');
       UI_ICONS.forEach((n) => this.load.image('ui_' + n, 'assets/ui_' + n + '.webp'));
+      this.load.atlas('atlas', 'assets/atlas.webp', 'assets/atlas.json');
     }
     create() {
-      const S = 224;
-      PRODUCTS.forEach((p) => {
-        const g = this.make.graphics({ x: 0, y: 0, add: false });
-        drawIcon(g, p.shape, p.variant, S);
-        g.generateTexture('ico_' + p.id, S, S);
-        g.destroy();
-      });
+      PRODUCTS.forEach((p) => makeProductIcon(this, p));
       // 글꼴을 다 받은 뒤 그린다(캔버스 글자는 글꼴이 늦게 오면 다른 글꼴로 남는다). 2.5초가 지나면 그냥 시작
       let started = false;
       const go = () => { if (!started) { started = true; this.scene.start('Menu'); } };
@@ -380,7 +345,17 @@
     guide: { top: '#0f2546', bot: '#08182f', border: ['#3f73c0', '#2c5799', '#1b3a6b'], sheen: 0.06, lines: 0.02, shadow: 0.5 },
     home: { top: '#28497e', bot: '#13294d', border: ['#86b2f5', '#4d91ff', '#2a4f8a'], sheen: 0.16, lines: 0.03 },
     pillB: { top: '#4a92ff', bot: '#1d5ad0', border: ['#d2e4ff', '#a9cbff', '#3d74d6'], sheen: 0.28, lines: 0, radius: 12 },
-    pillT: { top: '#24436f', bot: '#0f2240', border: ['#ffe6a0', '#f5c542', '#8f6a1c'], sheen: 0.14, lines: 0, radius: 12 }
+    pillT: { top: '#24436f', bot: '#0f2240', border: ['#ffe6a0', '#f5c542', '#8f6a1c'], sheen: 0.14, lines: 0, radius: 12 },
+    // 게임 화면(HUD)
+    hud: { top: '#17325a', bot: '#08172e', border: ['#79aef7', '#3567b4', '#1c3c6d'], sheen: 0.12, lines: 0.035, radius: 11, shadow: 0.45 },
+    hudWarn: { top: '#4a2c14', bot: '#1f1208', border: ['#ffd3a1', '#f39a38', '#8d4f12'], sheen: 0.12, lines: 0.03, radius: 11, shadow: 0.45 },
+    badge: { top: '#1f3f6e', bot: '#0b1d39', border: ['#a9cbff', '#4d91ff', '#2a4f8a'], sheen: 0.18, lines: 0.03, radius: 13, shadow: 0.4 },
+    badgeG: { top: '#1f3f6e', bot: '#0b1d39', border: ['#ffe6a0', '#f5c542', '#8f6a1c'], sheen: 0.18, lines: 0.03, radius: 13, shadow: 0.4 },
+    card: { top: '#ffffff', bot: '#d9e1ec', border: ['#9cc2ff', '#4d91ff', '#1f55ad'], sheen: 0.5, lines: 0, radius: 12, shadow: 0.45 },
+    cardOn: { top: '#fffdf4', bot: '#ece3c6', border: ['#ffe6a0', '#f5c542', '#8f6a1c'], sheen: 0.5, lines: 0, radius: 12, shadow: 0.45 },
+    cardDone: { top: '#f1fbf5', bot: '#cbe9d9', border: ['#8ee0b6', '#26a269', '#14693f'], sheen: 0.4, lines: 0, radius: 12, shadow: 0.45 },
+    ship: { top: '#3d86f7', bot: '#1648a8', border: ['#d2e4ff', '#7fb0ff', '#2c63c4'], sheen: 0.24, lines: 0.03, radius: 18 },
+    shipDone: { top: '#32bd7d', bot: '#14774a', border: ['#d9ffe9', '#7fe3b0', '#1d8a58'], sheen: 0.24, lines: 0.03, radius: 18 }
   };
   const PAD = 16;
   function rrect(ctx, x, y, w, h, r) {
@@ -635,6 +610,7 @@
       this.stats = { correct: 0, mispick: 0, missing: 0, timeBonus: 0, routeBonus: 0, orders: 0 };
       this.path = []; this.pendingRack = null; this.shipPending = false; this.drag = null;
       this.orderNo = 0; this.orderUI = null; this.toastObj = null; this.allDoneShown = false;
+      this.rackMarks = []; this.selected = null; this.selFx = null; this.pathKey = '';
 
       V3.init(this, MAP3D);
       this.webgl = this.game.renderer.type === Phaser.WEBGL;
@@ -650,11 +626,10 @@
       this.ghostBy = null;
       this.placeWorker(0);
 
+      this.buildFrame();
+      this.pathG = this.add.graphics().setDepth(1.4);
       this.buildHud();
-      this.shipBtn = makeButton(this, W / 2, (SHIP_TOP + H) / 2 - 2, 504, 96, '출하하기', { size: 28, lineSpacing: 4, radius: 18, labelY: -6 }, () => this.onShip());
-      this.shipBar = this.add.graphics();
-      this.shipBtn.add(this.shipBar);
-      this.shipBtn.setDepth(20);
+      this.buildShip();
       this.setupInput();
       this.newOrder();
       this.toast(this.mode === 'ta' ? '90초 시작! 주문을 최대한 많이 출하하세요' : '선반을 누르면 그 앞으로 걸어갑니다');
@@ -691,57 +666,104 @@
       this.rackHit = RACKS.slice().sort((p, q) => q.row - p.row);
     }
 
+    // --- 창고 영역 위·아래의 금속 틀 ---
+    buildFrame() {
+      const g = this.add.graphics().setDepth(19);
+      const bar = (y) => {
+        g.fillStyle(0x0b1d39, 1); g.fillRect(0, y, W, 6);
+        g.fillStyle(0x79aef7, 0.55); g.fillRect(0, y, W, 1);
+        g.fillStyle(0x000000, 0.45); g.fillRect(0, y + 5, W, 1);
+        for (let x = 12; x < W; x += 64) { g.fillStyle(0x4d6c99, 1); g.fillCircle(x, y + 3, 1.6); }
+      };
+      bar(295); bar(SHIP_TOP - 3);
+      g.fillStyle(0x000000, 0.16); g.fillRect(0, 301, W, 5);
+    }
+
     // --- 위쪽 상태줄 ---
     buildHud() {
-      // 산업용 계기판처럼: 메뉴 + 숫자 칸 4개(시간, 점수, 이동거리, 오피킹)
+      // 산업용 계기판: 메뉴 + 계기 4개(시간, 점수, 이동거리, 오피킹). 아이콘·이름은 위, 숫자는 아래
       const d = 21;
-      const menuBtn = makeButton(this, 40, 35, 60, 54, '메뉴', { fill: C.navy2, size: 16, radius: 12 }, () => this.askQuit());
+      const menuBtn = panelButton(this, 39, 35, 62, 54, 'home', () => this.askQuit());
+      menuBtn.content.add([icon(this, 0, -9, 'menu', 24), txt(this, 0, 14, '메뉴', 13, UI.white, { fontStyle: 'bold' }).setOrigin(0.5)]);
       menuBtn.setDepth(d);
-      const g = this.add.graphics().setDepth(20);
-      const x0 = 78, tw = (W - 8 - x0) / 4;
+      const x0 = 78, tw = (W - 6 - x0) / 4, w = Math.floor(tw - 6);
       const tiles = [
-        ['time', this.mode === 'ta' ? '남은 시간' : '작업 시간', '#ffffff'],
-        ['score', '점수', HEX(C.yellow)],
-        ['move', '이동거리', '#ffffff'],
-        ['mis', '오피킹', '#ffffff']
+        ['time', this.mode === 'ta' ? '남은 시간' : '작업 시간', 'stopwatch', UI.white],
+        ['score', '점수', 'star', UI.gold],
+        ['move', '이동거리', 'route', UI.white],
+        ['mis', '오피킹', 'warn', UI.sub]
       ];
-      this.hud = {};
-      tiles.forEach(([k, label, col], i) => {
-        const x = x0 + i * tw + 3, w = tw - 6;
-        g.fillStyle(C.tile, 1); g.fillRoundedRect(x, 8, w, 54, 10);
-        g.lineStyle(1, C.tileLine, 1); g.strokeRoundedRect(x + 0.5, 8.5, w - 1, 53, 10);
-        txt(this, x + 10, 21, label, 12, '#8ea3c0', { fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(d);
-        this.hud[k] = txt(this, x + 10, 44, k === 'move' ? '0m' : (k === 'time' ? '0:00' : '0'), 24, col, { fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(d);
+      this.hud = {}; this.hudTile = {};
+      tiles.forEach(([k, label, ic, col], i) => {
+        const cx = Math.round(x0 + i * tw + 3 + w / 2);
+        const bg = metalPanel(this, cx, 35, w, 54, 'hud').setDepth(20);
+        const t = txt(this, 0, 22, label, 12, UI.sub, { fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(d);
+        const iw = 20 + 4 + t.width;
+        t.x = cx - iw / 2 + 24;
+        const im = k === 'time'
+          ? this.add.image(cx - iw / 2 + 10, 21, 'ui_stopwatch').setDisplaySize(23, 23)
+          : icon(this, cx - iw / 2 + 10, 21, ic, 22);
+        im.setDepth(d);
+        this.hudTile[k] = { bg, w, style: 'hud', icon: im };
+        this.hud[k] = digits(this, cx, 45, 24, col, k === 'move' ? 'm' : '').set(k === 'time' ? '0:00' : '0').setDepth(d);
       });
-      this.hudTime = this.hud.time; this.hudScore = this.hud.score;
+      this.hudScore = { x: this.hud.score.x - 40 };   // 점수 떠오르는 글자 위치
+      this.shownScore = 0; this.shownMis = 0;
       // 타임어택: 남은 시간 막대(상태줄 아래 끝)
       if (this.mode === 'ta') { this.taBar = this.add.graphics().setDepth(d); this.taBarW = -1; }
+    }
+    hudStyle(k, style) {
+      const t = this.hudTile[k];
+      if (t.style === style) return;
+      t.style = style;
+      t.bg.setTexture(panelTexture(this, style, t.w, 54, 'n'));
     }
 
     updateHud() {
       const ta = this.mode === 'ta';
       const t = ta ? Math.max(0, TA_TIME - this.elapsed) : this.elapsed;
-      const tStr = ta ? fmtTime(Math.ceil(t)) : fmtTime(t);
-      if (this.hudTime.text !== tStr) this.hudTime.setText(tStr);
-      let col = '#ffffff';
-      if (ta && t < 15) col = HEX(C.red);
-      if (!ta && this.order && this.orderElapsed() > this.order.target) col = HEX(C.orange);
-      if (this.hudTime.style.color !== col) this.hudTime.setColor(col);
-      const sStr = fmtNum(this.score);
-      if (this.hudScore.text !== sStr) this.hudScore.setText(sStr);
-      const mStr = Math.round(this.distPx / TILE) + 'm';
-      if (this.hud.move.text !== mStr) this.hud.move.setText(mStr);
-      const xStr = String(this.stats.mispick);
-      if (this.hud.mis.text !== xStr) this.hud.mis.setText(xStr).setColor(this.stats.mispick ? HEX(C.red) : '#ffffff');
+      this.hud.time.set(ta ? fmtTime(Math.ceil(t)) : fmtTime(t));
+      // 시간 색: 타임어택은 30초부터 주황·15초부터 빨강, 기본 모드는 목표의 80%부터 금색·넘으면 주황
+      let col = UI.white, warn = false;
+      if (ta) {
+        if (t < 15) { col = '#ff6b72'; warn = true; } else if (t < 30) col = '#f39a38';
+      } else if (this.order) {
+        const used = this.orderElapsed();
+        if (used > this.order.target) { col = '#f39a38'; warn = true; }
+        else if (used > this.order.target * 0.8) col = UI.gold;
+      }
+      this.hud.time.tint(col); this.hudStyle('time', warn ? 'hudWarn' : 'hud');
+      const sc = Math.round(this.score);
+      this.hud.score.set(fmtNum(sc));
+      if (sc !== this.shownScore) {
+        if (sc > this.shownScore) this.pop(this.hud.score, 1.22);
+        this.shownScore = sc;
+      }
+      this.hud.move.set(String(Math.round(this.distPx / TILE)));
+      const mis = this.stats.mispick;
+      this.hud.mis.set(String(mis)).tint(mis ? '#f39a38' : UI.sub);
+      if (mis !== this.shownMis) {
+        this.shownMis = mis;
+        this.hudStyle('mis', 'hudWarn');
+        this.pop(this.hud.mis, 1.3);
+        const im = this.hudTile.mis.icon;
+        this.tweens.add({ targets: im, angle: { from: -16, to: 16 }, duration: 70, yoyo: true, repeat: 2, onComplete: () => im.setAngle(0) });
+        this.time.delayedCall(900, () => this.hudStyle('mis', 'hud'));
+      }
       if (this.taBar) {
         const bw = Math.round((W - 16) * t / TA_TIME);
         if (bw !== this.taBarW) {
           this.taBarW = bw;
           this.taBar.clear();
-          this.taBar.fillStyle(C.tile, 1); this.taBar.fillRoundedRect(8, 64, W - 16, 4, 2);
-          if (bw > 0) { this.taBar.fillStyle(t < 15 ? C.red : C.yellow, 1); this.taBar.fillRoundedRect(8, 64, bw, 4, 2); }
+          this.taBar.fillStyle(C.tile, 1); this.taBar.fillRoundedRect(8, 65, W - 16, 4, 2);
+          if (bw > 0) { this.taBar.fillStyle(t < 15 ? C.red : C.yellow, 1); this.taBar.fillRoundedRect(8, 65, bw, 4, 2); }
         }
       }
+    }
+    pop(target, k) {
+      this.tweens.killTweensOf(target);
+      target.setScale(1);
+      this.tweens.add({ targets: target, scale: k, duration: 110, yoyo: true, ease: 'Quad.easeOut' });
     }
 
     // --- 조작: 누르기와 끌기 ---
@@ -761,7 +783,7 @@
         const t = this.groundTile(p.worldX, p.worldY);
         if (!t || t.i === d.last) return;
         d.last = t.i;
-        if (WALK[t.i]) { this.pendingRack = null; this.shipPending = false; this.goTo([t.i]); }
+        if (WALK[t.i]) { this.pendingRack = null; this.shipPending = false; this.selectRack(null); this.goTo([t.i]); }
       });
       this.input.on('pointerup', (p) => {
         const d = this.drag; this.drag = null;
@@ -780,7 +802,7 @@
           if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) return;
           const t = { c: nc, r: nr, i: idx(nc, nr) };
           if (RACK_AT[t.i] >= 0) this.tapTile(t);
-          else if (WALK[t.i]) { this.pendingRack = null; this.shipPending = false; this.goTo([t.i]); }
+          else if (WALK[t.i]) { this.pendingRack = null; this.shipPending = false; this.selectRack(null); this.goTo([t.i]); }
         });
       }
     }
@@ -819,6 +841,7 @@
     tapTile(t) {
       this.shipPending = false;
       const ri = RACK_AT[t.i];
+      this.selectRack(ri >= 0 ? RACKS[ri] : null);
       if (ri >= 0) {
         const rk = RACKS[ri];
         if (this.isAdjacent(rk)) { this.pendingRack = null; this.openPick(rk); return; }
@@ -847,6 +870,7 @@
     }
 
     goTo(targets) {
+      this.pathKey = null;
       let from, pre = [];
       if (this.path.length) { from = this.path[0]; pre = [from]; }
       else {
@@ -905,39 +929,60 @@
       const c = this.add.container(0, 0).setDepth(20);
       this.orderUI = c;
       const o = this.order;
-      // 머리줄: 주문 번호, (타임어택) 출하 건수, 목표시간
-      const title = txt(this, 18, 90, '주문서 #' + o.no, 20, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5);
-      c.add(title);
-      const chip = (xr, str, col) => {
-        const t = txt(this, 0, 90, str, 14, HEX(col), { fontStyle: 'bold' }).setOrigin(1, 0.5);
-        const w = t.width + 20; t.x = xr - 10;
-        const g = this.add.graphics();
-        g.fillStyle(C.tile, 1); g.fillRoundedRect(xr - w, 77, w, 26, 13);
-        g.lineStyle(1, col, 0.7); g.strokeRoundedRect(xr - w + 0.5, 77.5, w - 1, 25, 13);
-        c.add([g, t]);
+      // 머리줄: 주문서 아이콘 + 번호, (타임어택) 출하 건수, 목표시간 배지, 얇은 구분선
+      c.add(this.add.image(28, 89, 'ui_clipboard').setDisplaySize(34, 34));
+      const t1 = txt(this, 48, 89, '주문서', 19, UI.white, { fontStyle: 'bold' }).setOrigin(0, 0.5);
+      c.add([t1, txt(this, 48 + t1.width + 7, 89, '#' + o.no, 22, UI.gold, { fontStyle: '800' }).setOrigin(0, 0.5)]);
+      const badge = (xr, w, style, im, label, value, color) => {
+        const cx = xr - w / 2;
+        const a = txt(this, 0, 89, label, 13, UI.sub, { fontStyle: 'bold' }).setOrigin(0, 0.5);
+        const b = txt(this, 0, 89, value, 16, color, { fontStyle: '800' }).setOrigin(0, 0.5);
+        let x = cx - (22 + a.width + 5 + b.width) / 2;
+        im.setPosition(x + 9, 89); x += 22;
+        a.x = x; b.x = x + a.width + 5;
+        c.add([metalPanel(this, cx, 89, w, 28, style), im, a, b]);
         return xr - w - 8;
       };
-      let xr = chip(W - 14, '목표 ' + fmtTime(o.target), C.blueL);
-      if (this.mode === 'ta') chip(xr, '출하 ' + this.stats.orders + '건', C.yellow);
+      const xr = badge(W - 14, 112, 'badge', this.add.image(0, 0, 'ui_stopwatch').setDisplaySize(22, 22), '목표', fmtTime(o.target), UI.white);
+      if (this.mode === 'ta') badge(xr, 112, 'badgeG', icon(this, 0, 0, 'box', 22), '출하', this.stats.orders + '건', UI.gold);
+      const line = this.add.graphics();
+      line.fillStyle(0x000000, 0.4); line.fillRect(14, 106, W - 28, 1);
+      line.fillStyle(0x4d91ff, 0.45); line.fillRect(14, 107, W - 28, 1);
+      c.add(line);
       // 상품 카드: 2개 이하면 가로로 길게 한 줄씩, 3~4개면 2칸씩
       const wide = o.lines.length <= 2;
       o.lines.forEach((l, i) => {
         const col = wide ? 0 : i % 2, row = wide ? i : (i / 2) | 0;
         const w = wide ? W - 28 : 250, h = 76;
-        const x0 = 14 + col * 262, y0 = 110 + row * 84;
-        const bg = this.add.graphics();
-        const icon = this.add.image(x0 + 42, y0 + h / 2, 'ico_' + l.p.id).setDisplaySize(52, 52);
-        const name = txt(this, x0 + 78, y0 + 21, l.p.name + ' ' + l.p.code, 17, HEX(C.ink), { fontStyle: 'bold' }).setOrigin(0, 0.5);
-        const loc = txt(this, x0 + 88, y0 + 45, '위치 ' + l.p.loc, 14, HEX(C.blue), { fontStyle: 'bold' }).setOrigin(0, 0.5);
-        const qty = txt(this, x0 + w - 12, y0 + 45, '', 19, HEX(C.ink), { fontStyle: 'bold' }).setOrigin(1, 0.5);
-        // 완료 표시: 초록 동그라미에 체크
-        const check = this.add.container(x0 + w - 18, y0 + 18);
-        const cg = this.add.graphics();
-        cg.fillStyle(C.green, 1); cg.fillCircle(0, 0, 11);
-        cg.lineStyle(3, 0xffffff, 1); cg.beginPath(); cg.moveTo(-5, 0); cg.lineTo(-1.5, 4); cg.lineTo(5.5, -4); cg.strokePath();
-        check.add(cg); check.setVisible(false);
-        c.add([bg, icon, name, loc, qty, check]);
-        l.ui = { bg, qty, check, x0, y0, w, h, locW: loc.width, done: false };
+        const x0 = 14 + col * 262, y0 = 112 + row * 84;
+        const card = this.add.container(x0 + w / 2, y0 + h / 2);
+        const lx = -w / 2, ty = -h / 2;                 // 카드 안 좌표의 왼쪽 위
+        const bg = metalPanel(this, 0, 0, w, h, 'card');
+        const well = this.add.graphics();               // 상품 그림 자리(살짝 들어간 칸)
+        well.fillStyle(0x0b1f3a, 0.09); well.fillRoundedRect(lx + 7, ty + 7, 60, 62, 9);
+        well.fillStyle(0xffffff, 0.7); well.fillRoundedRect(lx + 8, ty + 67, 58, 1.5, 0.7);
+        const pic = this.add.image(lx + 37, ty + 38, 'ico_' + l.p.id).setDisplaySize(70, 70);
+        const name = txt(this, lx + 75, ty + 20, l.p.name + ' ' + l.p.code, 17, HEX(C.ink), { fontStyle: 'bold' }).setOrigin(0, 0.5);
+        const max = w - 75 - 34;
+        if (name.width > max) name.setScale(max / name.width, 1);
+        // 위치 코드: 밝은 파랑 칸 + 굵은 네이비 글자
+        const code = txt(this, lx + 98, ty + 47, l.p.loc, 17, HEX(C.bg), { fontStyle: '800' }).setOrigin(0, 0.5);
+        const chip = this.add.graphics(), cw = code.width + 33;
+        chip.fillStyle(0x4d91ff, 0.55); chip.fillRoundedRect(lx + 74, ty + 36, cw, 24, 7);
+        chip.fillStyle(0xdbe9ff, 1); chip.fillRoundedRect(lx + 74, ty + 35, cw, 23, 7);
+        chip.fillStyle(0xffffff, 0.8); chip.fillRoundedRect(lx + 77, ty + 36.5, cw - 6, 2, 1);
+        const pin = icon(this, lx + 86, ty + 46.5, 'pin', 18);
+        const num = txt(this, w / 2 - 12, ty + 47, '', 21, HEX(C.ink), { fontStyle: '800' }).setOrigin(1, 0.5);
+        const check = icon(this, w / 2 - 18, ty + 18, 'check', 27).setVisible(false);
+        const bar = this.add.graphics();
+        const flash = this.add.graphics();
+        flash.fillStyle(0xf39a38, 0.34); flash.fillRoundedRect(lx, ty, w, h, 12);
+        flash.lineStyle(3, 0xf39a38, 1); flash.strokeRoundedRect(lx + 1, ty + 1, w - 2, h - 2, 11);
+        const warn = icon(this, w / 2 - 18, ty + 18, 'warn', 28);
+        flash.setAlpha(0); warn.setAlpha(0);
+        card.add([bg, well, pic, name, chip, pin, code, num, bar, check, flash, warn]);
+        c.add(card);
+        l.ui = { card, bg, num, check, bar, flash, warn, x0, y0, w, h, style: 'card', done: false };
       });
       // 주문 전체 진행 막대(창고 그림 바로 위)
       this.orderBar = this.add.graphics();
@@ -949,49 +994,161 @@
       this.order.lines.forEach((l) => {
         picked += l.picked; total += l.qty;
         const u = l.ui, done = l.picked >= l.qty;
-        // 띠 색: 아직 안 담음 파랑, 담는 중 노랑, 다 담음 초록
-        const tone = done ? C.green : (l.picked > 0 ? C.yellow : C.blue);
-        const g = u.bg, x = u.x0, y = u.y0, w = u.w, h = u.h;
-        g.clear();
-        g.fillStyle(0x000000, 0.22); g.fillRoundedRect(x, y + 3, w, h, 12);
-        g.fillStyle(done ? 0xe7f6ee : 0xffffff, 1); g.fillRoundedRect(x, y, w, h, 12);
-        g.fillStyle(tone, 1); g.fillRoundedRect(x, y, 7, h, { tl: 12, bl: 12, tr: 0, br: 0 });
-        if (done) { g.lineStyle(2, C.green, 1); g.strokeRoundedRect(x + 1, y + 1, w - 2, h - 2, 11); }
-        // 위치 칸
-        g.fillStyle(done ? 0xd3eedf : 0xe6eefc, 1); g.fillRoundedRect(x + 78, y + 34, u.locW + 20, 22, 6);
-        // 이 상품 진행 막대
-        const bx = x + 78, bw = w - 90, by = y + 64;
-        g.fillStyle(C.track, 1); g.fillRoundedRect(bx, by, bw, 5, 2.5);
+        // 카드 테두리: 아직 안 담음 파랑, 담는 중 노랑, 다 담음 초록
+        const style = done ? 'cardDone' : (l.picked > 0 ? 'cardOn' : 'card');
+        if (u.style !== style) { u.style = style; u.bg.setTexture(panelTexture(this, style, u.w, u.h, 'n')); }
+        u.num.setText(l.picked + ' / ' + l.qty + '개');
+        u.num.setColor(done ? '#14804f' : HEX(C.ink));
+        const bx = -u.w / 2 + 75, bw = u.w - 87, by = u.h / 2 - 11;
         const f = Math.min(1, l.picked / l.qty);
-        if (f > 0) { g.fillStyle(tone, 1); g.fillRoundedRect(bx, by, Math.max(5, bw * f), 5, 2.5); }
-        u.qty.setText(done ? '완료' : l.picked + ' / ' + l.qty + '개');
-        u.qty.setColor(done ? HEX(C.green) : HEX(C.ink));
-        u.qty.x = u.x0 + u.w - 12;
+        u.bar.clear();
+        u.bar.fillStyle(0x0b1f3a, 0.16); u.bar.fillRoundedRect(bx, by, bw, 5, 2.5);
+        if (f > 0) { u.bar.fillStyle(done ? C.green : 0xe8a91c, 1); u.bar.fillRoundedRect(bx, by, Math.max(5, bw * f), 5, 2.5); }
         u.check.setVisible(done);
-        if (done && !u.done) { u.check.setScale(0.2); this.tweens.add({ targets: u.check, scale: 1, duration: 260, ease: 'Back.easeOut' }); }
+        if (done && !u.done) {
+          const s0 = u.check.scaleX;
+          u.check.setScale(s0 * 0.2); this.tweens.add({ targets: u.check, scaleX: s0, scaleY: s0, duration: 260, ease: 'Back.easeOut' });
+        }
         u.done = done;
       });
       const all = picked >= total;
       // 주문 전체 진행 막대
       const ob = this.orderBar, ow = W - 28;
       ob.clear();
-      ob.fillStyle(C.tile, 1); ob.fillRoundedRect(14, 282, ow, 6, 3);
-      if (picked > 0) { ob.fillStyle(all ? C.green : C.blueL, 1); ob.fillRoundedRect(14, 282, Math.max(6, ow * picked / total), 6, 3); }
-      this.shipBtn.setLabel(all ? '출하하기  ' + total + ' / ' + total + '개 완료' : '출하하기  ' + picked + ' / ' + total + '개');
-      this.shipBtn.setFill(all ? C.green : C.blue);
-      const sb = this.shipBar;
-      sb.clear();
-      sb.fillStyle(0x000000, 0.2); sb.fillRoundedRect(-200, 28, 400, 6, 3);
-      if (picked > 0) { sb.fillStyle(0xffffff, 0.85); sb.fillRoundedRect(-200, 28, Math.max(6, 400 * picked / total), 6, 3); }
+      ob.fillStyle(0x050f1f, 1); ob.fillRoundedRect(14, 282, ow, 8, 4);
+      if (picked > 0) {
+        const fw = Math.max(8, ow * picked / total);
+        ob.fillStyle(all ? C.green : C.blueL, 1); ob.fillRoundedRect(14, 282, fw, 8, 4);
+        ob.fillStyle(0xffffff, 0.35); ob.fillRoundedRect(16, 283, fw - 4, 2, 1);
+      }
+      this.setShip(picked, total);
+      this.refreshRackMarks();
       if (all && !this.allDoneShown) { this.allDoneShown = true; this.toast('다 담았습니다. [출하하기]를 누르세요'); }
       if (!all) this.allDoneShown = false;
     }
 
     flashLine(l) {
       const u = l.ui;
+      this.pop(u.card, 1.04);
       const f = this.add.graphics().setDepth(22);
       f.fillStyle(0xffffff, 0.8); f.fillRoundedRect(u.x0, u.y0, u.w, u.h, 12);
       this.tweens.add({ targets: f, alpha: 0, duration: 450, onComplete: () => f.destroy() });
+    }
+    // 오피킹: 주문에 있는 상품이면 그 카드, 아니면 같은 선반의 카드(없으면 상태판만)를 주황으로 알린다
+    warnLines(p) {
+      let list = this.order.lines.filter((l) => l.p === p);
+      if (!list.length) list = this.order.lines.filter((l) => l.p.rack === p.rack);
+      list.forEach((l) => {
+        const u = l.ui;
+        this.tweens.killTweensOf([u.flash, u.warn]);
+        u.flash.setAlpha(1); u.warn.setAlpha(1); u.check.setAlpha(0);
+        this.tweens.add({ targets: [u.flash, u.warn], alpha: 0, delay: 650, duration: 350, onComplete: () => u.check.setAlpha(1) });
+      });
+    }
+
+    // --- 창고 위 표시: 주문 상품이 있는 선반, 담기 끝난 선반, 지금 고른 선반, 이동 길 ---
+    refreshRackMarks() {
+      this.rackMarks.forEach((m) => m.destroy());
+      this.rackMarks = [];
+      RACKS.forEach((rk) => {
+        const lines = this.order.lines.filter((l) => l.p.rack === rk);
+        if (!lines.length) return;
+        const left = lines.filter((l) => l.picked < l.qty);
+        const done = !left.length;
+        // 바닥의 은은한 띠
+        const floor = this.add.graphics().setDepth(1.2);
+        const p0 = V3.project(rk.c0, rk.row), p1 = V3.project(rk.c1 + 1, rk.row + 1);
+        floor.fillStyle(done ? 0x26a269 : 0x2468d8, 0.2); floor.fillRoundedRect(p0.x - 7, p0.y - 3, p1.x - p0.x + 14, p1.y - p0.y + 9, 8);
+        floor.lineStyle(2, done ? 0x26a269 : 0x4d91ff, 0.85); floor.strokeRoundedRect(p0.x - 7, p0.y - 3, p1.x - p0.x + 14, p1.y - p0.y + 9, 8);
+        this.rackMarks.push(floor);
+        // 선반 위 이름표: 담을 위치 코드, 끝나면 완료
+        const label = done ? '완료' : left.map((l) => l.p.loc).sort().join(' · ');
+        const t = txt(this, 0, 0, label, 13, done ? '#ffffff' : HEX(C.bg), { fontStyle: '800' }).setOrigin(0, 0.5);
+        const w = t.width + 30;
+        const g = this.add.graphics();
+        g.fillStyle(0x000000, 0.3); g.fillRoundedRect(-w / 2 + 2, -8, w, 21, 10);
+        g.fillStyle(done ? 0x26a269 : 0xf5f8fc, 1); g.fillRoundedRect(-w / 2, -11, w, 21, 10);
+        g.lineStyle(1.5, done ? 0x9cf0c4 : 0x2468d8, 1); g.strokeRoundedRect(-w / 2, -11, w, 21, 10);
+        t.x = -w / 2 + 22;
+        const x = (rk.c0 + rk.c1 + 1) / 2 * TILE + 52, y = rk.img.getBounds().top + 4;
+        const tag = this.add.container(x, y, [g, t, icon(this, -w / 2 + 11, -0.5, done ? 'check' : 'pin', 18)]).setDepth(15);
+        this.rackMarks.push(tag);
+      });
+    }
+    selectRack(rk) {
+      if (this.selected === rk) return;
+      this.selected = rk;
+      if (this.selFx) { this.tweens.killTweensOf(this.selFx.list[0]); this.selFx.destroy(); this.selFx = null; }
+      if (!rk) return;
+      const name = 'rack_' + rk.id, m = V3.man.sprites[name], P = 8;
+      const ol = this.add.image(rk.img.x, rk.img.y, outlineTexture(this, name))
+        .setOrigin((m.ax + P) / (m.w + P * 2), (m.ay + P) / (m.h + P * 2)).setScale(rk.img.scaleX);
+      const hi = this.add.image(rk.img.x, rk.img.y, 'v3d_' + name).setOrigin(rk.img.originX, rk.img.originY).setScale(rk.img.scaleX)
+        .setTintFill(0x4d91ff).setAlpha(0.2);
+      this.selFx = this.add.container(0, 0, [hi, ol]).setDepth(rk.img.depth + 0.01);
+      this.tweens.add({ targets: hi, alpha: 0.08, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    // 이동 길: 지금 위치에서 목표 칸까지 작은 점(길 찾기 결과를 그대로 보여 주기만 한다)
+    drawPath() {
+      const key = this.path.length ? this.path.length + ':' + this.path[this.path.length - 1] : '';
+      if (key === this.pathKey) return;
+      this.pathKey = key;
+      const g = this.pathG;
+      g.clear();
+      for (let i = 0; i < this.path.length - 1; i++) {
+        const n = this.path[i], p = V3.project(n % COLS + 0.5, ((n / COLS) | 0) + 0.5);
+        g.fillStyle(0xffffff, 0.9); g.fillEllipse(p.x, p.y, 10, 8);
+        g.fillStyle(C.blue, 1); g.fillEllipse(p.x, p.y, 6, 5);
+      }
+    }
+
+    // --- 아래쪽 출하 버튼 ---
+    buildShip() {
+      const w = 504, h = 94, y = (SHIP_TOP + H) / 2;
+      const c = panelButton(this, W / 2, y, w, h, 'ship', () => this.onShip()).setDepth(20);
+      const img = c.list[0], z = c.list[c.list.length - 1];
+      // 완료(초록)로 바뀔 수 있게 눌림·보통 그림을 상태에 맞춰 직접 고른다
+      let style = 'ship';
+      const paint = (pressed) => img.setTexture(panelTexture(this, style, w, h, pressed ? 'p' : 'n'));
+      z.on('pointerdown', () => paint(true));
+      z.on('pointerup', () => paint(false));
+      z.on('pointerout', () => paint(false));
+      const box = icon(this, 0, -14, 'box', 44);
+      const label = txt(this, 0, -14, '출하하기', 27, UI.white, { fontStyle: '800' }).setOrigin(0, 0.5);
+      const count = txt(this, 0, -14, '', 27, UI.white, { fontStyle: '800' }).setOrigin(0, 0.5);
+      const bar = this.add.graphics();
+      const hint = txt(this, 0, 33, '', 13, '#e6f0ff', { fontStyle: 'bold' }).setOrigin(0.5);
+      c.content.add([box, label, count, bar, hint]);
+      this.shipBtn = c;
+      this.ship = { box, label, count, bar, hint, wasAll: false, setStyle: (v) => { if (v !== style) { style = v; paint(false); } } };
+    }
+    setShip(picked, total) {
+      const s = this.ship, all = picked >= total;
+      s.setStyle(all ? 'shipDone' : 'ship');
+      s.count.setText(picked + ' / ' + total + '개').setColor(all ? '#ffffff' : (picked ? UI.gold : UI.white));
+      let x = -(56 + s.label.width + 18 + s.count.width) / 2;
+      s.box.x = x + 22; x += 56; s.label.x = x; s.count.x = x + s.label.width + 18;
+      // 진행 막대: 어두운 홈 + 파랑, 거의 다 담으면 밝은 하늘색, 다 담으면 연두
+      const g = s.bar, bw = 440, f = total ? picked / total : 0;
+      g.clear();
+      g.fillStyle(0x04101f, 0.85); g.fillRoundedRect(-bw / 2, 12, bw, 10, 5);
+      if (picked > 0) {
+        const fw = Math.max(10, bw * f);
+        g.fillStyle(all ? 0xa6ffcd : (f >= 0.7 ? 0x8fd0ff : 0x4d91ff), 1); g.fillRoundedRect(-bw / 2, 12, fw, 10, 5);
+        g.fillStyle(0xffffff, 0.4); g.fillRoundedRect(-bw / 2 + 3, 13.5, fw - 6, 2.5, 1);
+      }
+      s.hint.setText(all ? '출하할 수 있습니다' : '남은 수량 ' + (total - picked) + '개');
+      if (all && !s.wasAll) this.pop(this.shipBtn, 1.03);
+      s.wasAll = all;
+    }
+    shipEffect() {
+      const c = this.add.container(W / 2, 560).setDepth(120);
+      const box = icon(this, 0, -22, 'box', 96), check = icon(this, 38, 6, 'check', 46);
+      const t = txt(this, 0, 52, '출하 완료', 30, '#ffffff', { fontStyle: '800', stroke: '#0b1f3a', strokeThickness: 6 }).setOrigin(0.5);
+      c.add([box, check, t]);
+      c.setScale(0.5).setAlpha(0);
+      this.tweens.add({ targets: c, scale: 1, alpha: 1, duration: 260, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: c, y: 520, alpha: 0, delay: 750, duration: 320, onComplete: () => c.destroy() });
     }
 
     // --- 창(모달) 공통 ---
@@ -1006,7 +1163,7 @@
       return m;
     }
     closeModal() {
-      if (this.modal) { this.modal.destroy(); this.modal = null; }
+      if (this.modal) { this.modal.destroy(); this.modal = null; this.selectRack(null); }
     }
 
     confirmBox(msg, okLabel, cancelLabel, onOk, onCancel) {
@@ -1032,6 +1189,7 @@
     // --- 선반 창: 상품과 수량 고르기 ---
     openPick(rk) {
       if (this.modal || this.over) return;
+      this.selectRack(rk);
       // 주문서는 보이게 두고 창고 그림 위에만 창을 띄운다
       const m = this.openModalBase(300);
       const py = 304, ph = 556;
@@ -1048,6 +1206,7 @@
       m.add(txt(this, W / 2, py + 92, '상품을 고르고 수량을 정한 뒤 [담기]', 17, HEX(C.gray)).setOrigin(0.5));
 
       const st = { sel: -1, qty: 1 };
+      const marks = [];
       const cards = rk.products.map((p, i) => {
         const cx = 147 + i * 246, cy = py + 222, w = 226, h = 200;
         const cg = this.add.graphics();
@@ -1061,10 +1220,23 @@
         z.on('pointerup', () => select(i));
         m.add([cg,
           txt(this, cx - w / 2 + 12, cy - h / 2 + 16, p.loc, 15, HEX(C.gray), { fontStyle: 'bold' }).setOrigin(0, 0.5),
-          this.add.image(cx, cy - 34, 'ico_' + p.id).setDisplaySize(104, 104),
+          this.add.image(cx, cy - 27, 'ico_' + p.id).setDisplaySize(100, 100),
           txt(this, cx, cy + 40, p.name, 20, HEX(C.ink), { fontStyle: 'bold' }).setOrigin(0.5),
           txt(this, cx, cy + 72, p.code, 24, HEX(variantColor(p.variant)), { fontStyle: 'bold' }).setOrigin(0.5),
           z]);
+        // 주문에 있는 상품이면 남은 개수를 알려 준다
+        const tg = this.add.graphics();
+        const tt = txt(this, cx + w / 2 - 18, cy - h / 2 + 16, '', 14, '#ffffff', { fontStyle: '800' }).setOrigin(1, 0.5);
+        const mark = () => {
+          const line = this.order.lines.find((l) => l.p === p);
+          tg.clear();
+          if (!line) return;
+          const left = line.qty - line.picked;
+          tt.setText(left ? '주문 ' + left + '개' : '담기 완료');
+          tg.fillStyle(left ? C.blue : C.green, 1); tg.fillRoundedRect(cx + w / 2 - 26 - tt.width, cy - h / 2 + 5, tt.width + 16, 22, 11);
+        };
+        mark(); marks.push(mark);
+        m.add([tg, tt]);
         return { draw };
       });
 
@@ -1080,6 +1252,7 @@
       const pickBtn = makeButton(this, W / 2, py + 458, 440, 76, '담기', { size: 30, radius: 16 }, () => {
         if (st.sel < 0) { fb.setColor(HEX(C.red)).setText('먼저 상품을 고르세요'); return; }
         const res = this.doPick(rk.products[st.sel], st.qty);
+        marks.forEach((f) => f());
         fb.setColor(HEX(res.bad ? C.red : C.green)).setText(res.msg);
         if (res.bad) { this.cameras.main.shake(160, 0.004); vibrate(90); }
         setQty(1);
@@ -1116,6 +1289,7 @@
       const delta = good * PTS.correct - bad * PTS.mispick;
       this.score += delta;
       this.refreshOrder();
+      if (bad) this.warnLines(p);
       const nm = p.name + ' ' + p.code;
       let msg;
       if (!line) msg = nm + '은(는) 주문에 없는 상품입니다\n오피킹 ' + bad + '개 (−' + bad * PTS.mispick + '점)';
@@ -1141,6 +1315,7 @@
       if (this.over) return;
       this.pendingRack = null;
       if (!this.path.length && this.atDock()) { this.doShip(); return; }
+      this.selectRack(null);
       this.shipPending = true;
       this.goTo(DOCK_IDX);
       this.toast('출하장으로 이동합니다');
@@ -1161,6 +1336,7 @@
         else if (ratio < 2) routeBonus = Math.round(PTS.routeMax * (2 - ratio) / 0.85);
       }
       const penalty = miss * PTS.missing;
+      this.shipEffect(); this.selectRack(null);
       this.stats.missing += miss; this.stats.timeBonus += timeBonus; this.stats.routeBonus += routeBonus; this.stats.orders++;
       this.score += timeBonus + routeBonus - penalty;
       const parts = [];
@@ -1168,7 +1344,7 @@
       else parts.push('누락 ' + miss + '개 −' + penalty);
       if (this.mode === 'basic') {
         this.over = true;
-        this.marker.clear();
+        this.marker.clear(); this.pathG.clear(); this.updateHud();
         this.toast('출하 완료!  ' + parts.join(' · '));
         this.time.delayedCall(1100, () => this.gotoResult());
       } else {
@@ -1180,7 +1356,7 @@
     timeUp() {
       this.over = true;
       this.closeModal();
-      this.path = []; this.marker.clear();
+      this.path = []; this.marker.clear(); this.pathG.clear();
       const c = this.add.container(W / 2, H / 2).setDepth(200);
       const g = this.add.graphics();
       g.fillStyle(C.navy, 0.95); g.fillRoundedRect(-200, -70, 400, 140, 22);
@@ -1273,6 +1449,7 @@
       }
       if (moving) this.walkT += dt;
       this.placeWorker(moving ? Math.abs(Math.sin(this.walkT * 11)) * 1.2 : 0);
+      this.drawPath();
       this.updateHud();
     }
   }
