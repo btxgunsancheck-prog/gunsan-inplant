@@ -1,0 +1,258 @@
+{
+ "tilt": 55,
+ "ppm": 72,
+ "sprites": {
+  "floor": {
+   "file": "floor.webp",
+   "w": 1080,
+   "h": 1074,
+   "ax": 0,
+   "ay": 58
+  },
+  "fork_down": {
+   "file": "fork_down.webp",
+   "w": 56,
+   "h": 127,
+   "ax": 28,
+   "ay": 75
+  },
+  "fork_down_sh": {
+   "file": "fork_down_sh.webp",
+   "w": 92,
+   "h": 116,
+   "ax": 41,
+   "ay": 63
+  },
+  "fork_left": {
+   "file": "fork_left.webp",
+   "w": 107,
+   "h": 92,
+   "ax": 65,
+   "ay": 69
+  },
+  "fork_left_sh": {
+   "file": "fork_left_sh.webp",
+   "w": 125,
+   "h": 92,
+   "ax": 65,
+   "ay": 58
+  },
+  "fork_right": {
+   "file": "fork_right.webp",
+   "w": 107,
+   "h": 92,
+   "ax": 42,
+   "ay": 69
+  },
+  "fork_right_sh": {
+   "file": "fork_right_sh.webp",
+   "w": 126,
+   "h": 91,
+   "ax": 59,
+   "ay": 58
+  },
+  "fork_up": {
+   "file": "fork_up.webp",
+   "w": 56,
+   "h": 105,
+   "ax": 28,
+   "ay": 77
+  },
+  "fork_up_sh": {
+   "file": "fork_up_sh.webp",
+   "w": 93,
+   "h": 114,
+   "ax": 42,
+   "ay": 64
+  },
+  "hero": {
+   "file": "hero.webp",
+   "w": 1080,
+   "h": 720,
+   "ax": 0,
+   "ay": 0
+  },
+  "pal": {
+   "file": "pal.webp",
+   "w": 150,
+   "h": 201,
+   "ax": 3,
+   "ay": 27
+  },
+  "pal_sh": {
+   "file": "pal_sh.webp",
+   "w": 198,
+   "h": 199,
+   "ax": 23,
+   "ay": 20
+  },
+  "rack_A": {
+   "file": "rack_A.webp",
+   "w": 369,
+   "h": 135,
+   "ax": 4,
+   "ay": 73
+  },
+  "rack_A_sh": {
+   "file": "rack_A_sh.webp",
+   "w": 421,
+   "h": 144,
+   "ax": 21,
+   "ay": 56
+  },
+  "rack_B": {
+   "file": "rack_B.webp",
+   "w": 369,
+   "h": 135,
+   "ax": 4,
+   "ay": 73
+  },
+  "rack_B_sh": {
+   "file": "rack_B_sh.webp",
+   "w": 421,
+   "h": 150,
+   "ax": 21,
+   "ay": 58
+  },
+  "rack_C": {
+   "file": "rack_C.webp",
+   "w": 369,
+   "h": 135,
+   "ax": 4,
+   "ay": 73
+  },
+  "rack_C_sh": {
+   "file": "rack_C_sh.webp",
+   "w": 422,
+   "h": 144,
+   "ax": 22,
+   "ay": 58
+  },
+  "rack_D": {
+   "file": "rack_D.webp",
+   "w": 369,
+   "h": 135,
+   "ax": 4,
+   "ay": 73
+  },
+  "rack_D_sh": {
+   "file": "rack_D_sh.webp",
+   "w": 405,
+   "h": 117,
+   "ax": 6,
+   "ay": 55
+  },
+  "rack_E": {
+   "file": "rack_E.webp",
+   "w": 369,
+   "h": 135,
+   "ax": 4,
+   "ay": 73
+  },
+  "rack_E_sh": {
+   "file": "rack_E_sh.webp",
+   "w": 424,
+   "h": 148,
+   "ax": 23,
+   "ay": 58
+  },
+  "rack_F": {
+   "file": "rack_F.webp",
+   "w": 369,
+   "h": 135,
+   "ax": 4,
+   "ay": 73
+  },
+  "rack_F_sh": {
+   "file": "rack_F_sh.webp",
+   "w": 427,
+   "h": 169,
+   "ax": 26,
+   "ay": 59
+  },
+  "rack_G": {
+   "file": "rack_G.webp",
+   "w": 369,
+   "h": 135,
+   "ax": 4,
+   "ay": 73
+  },
+  "rack_G_sh": {
+   "file": "rack_G_sh.webp",
+   "w": 420,
+   "h": 135,
+   "ax": 20,
+   "ay": 57
+  },
+  "rack_H": {
+   "file": "rack_H.webp",
+   "w": 369,
+   "h": 135,
+   "ax": 4,
+   "ay": 73
+  },
+  "rack_H_sh": {
+   "file": "rack_H_sh.webp",
+   "w": 418,
+   "h": 163,
+   "ax": 18,
+   "ay": 58
+  },
+  "ui_arrowG": {
+   "file": "ui_arrowG.webp",
+   "w": 128,
+   "h": 128,
+   "ax": 64,
+   "ay": 64
+  },
+  "ui_arrowW": {
+   "file": "ui_arrowW.webp",
+   "w": 128,
+   "h": 128,
+   "ax": 64,
+   "ay": 64
+  },
+  "ui_badge": {
+   "file": "ui_badge.webp",
+   "w": 128,
+   "h": 128,
+   "ax": 64,
+   "ay": 64
+  },
+  "ui_clipboard": {
+   "file": "ui_clipboard.webp",
+   "w": 128,
+   "h": 128,
+   "ax": 64,
+   "ay": 64
+  },
+  "ui_home": {
+   "file": "ui_home.webp",
+   "w": 128,
+   "h": 128,
+   "ax": 64,
+   "ay": 64
+  },
+  "ui_manual": {
+   "file": "ui_manual.webp",
+   "w": 128,
+   "h": 128,
+   "ax": 64,
+   "ay": 64
+  },
+  "ui_stopwatch": {
+   "file": "ui_stopwatch.webp",
+   "w": 128,
+   "h": 128,
+   "ax": 64,
+   "ay": 64
+  },
+  "ui_trophy": {
+   "file": "ui_trophy.webp",
+   "w": 128,
+   "h": 128,
+   "ax": 64,
+   "ay": 64
+  }
+ }
+}
