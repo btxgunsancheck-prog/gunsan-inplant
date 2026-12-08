@@ -205,6 +205,59 @@
   const sideways = window.matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
   function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* 무시 */ } }
 
+  // ===== 효과음 =====
+  // 소리 파일 없이 브라우저(Web Audio)로 직접 만든다. 켜고 끈 것은 휴대폰에 기억한다.
+  const Sfx = (() => {
+    const KEY = 'inplantPicker.sound.v1';
+    // [주파수(Hz), 시작(초), 길이(초), 파형, 크기]
+    const SOUNDS = {
+      pick: [[880, 0, 0.09, 'triangle', 0.22], [1320, 0.08, 0.12, 'triangle', 0.22]],                       // 맞게 담음
+      bad: [[190, 0, 0.14, 'square', 0.12], [140, 0.16, 0.24, 'square', 0.12]],                              // 오피킹
+      ship: [[523, 0, 0.12, 'triangle', 0.22], [659, 0.1, 0.12, 'triangle', 0.22], [784, 0.2, 0.12, 'triangle', 0.22], [1047, 0.3, 0.3, 'triangle', 0.24]], // 출하 완료
+      part: [[523, 0, 0.13, 'triangle', 0.2], [392, 0.13, 0.24, 'triangle', 0.2]],                            // 누락이 있는 출하
+      tick: [[1000, 0, 0.06, 'square', 0.07]],                                                               // 남은 10초
+      end: [[660, 0, 0.17, 'triangle', 0.24], [494, 0.18, 0.17, 'triangle', 0.24], [330, 0.36, 0.5, 'triangle', 0.24]] // 시간 종료
+    };
+    let ctx = null, on = true;
+    try { on = localStorage.getItem(KEY) !== 'off'; } catch (e) { /* 저장 불가 환경 */ }
+    const ready = () => {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!on || !AC) return null;
+      if (!ctx) ctx = new AC();
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      return ctx;
+    };
+    // 휴대폰은 화면을 한 번 눌러야 소리가 열린다
+    ['pointerdown', 'touchend', 'keydown'].forEach((ev) => window.addEventListener(ev, () => { try { ready(); } catch (e) { /* 무시 */ } }, true));
+    return {
+      get on() { return on; },
+      get state() { return ctx ? ctx.state : 'none'; },
+      toggle() {
+        on = !on;
+        try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) { /* 무시 */ }
+        if (on) this.play('pick');
+        return on;
+      },
+      play(name) {
+        try {
+          const c = ready();
+          if (!c) return;
+          const t0 = c.currentTime + 0.01;
+          SOUNDS[name].forEach(([f, at, len, type, vol]) => {
+            const o = c.createOscillator(), g = c.createGain();
+            o.type = type; o.frequency.value = f;
+            g.gain.setValueAtTime(0.0001, t0 + at);
+            g.gain.exponentialRampToValueAtTime(vol, t0 + at + 0.012);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + len);
+            o.connect(g); g.connect(c.destination);
+            o.start(t0 + at); o.stop(t0 + at + len + 0.02);
+          });
+        } catch (e) { /* 소리를 못 내는 환경에서도 게임은 계속 */ }
+      }
+    };
+  })();
+  const soundLabel = () => (Sfx.on ? '효과음 켬' : '효과음 끔');
+
   // 큰 터치 버튼: 컨테이너 안에 배경, 글자, 누르는 영역을 둔다
   function makeButton(scene, x, y, w, h, label, opts, onClick) {
     opts = opts || {};
@@ -502,6 +555,11 @@
       txt(this, W - 22, 36, ME ? ME.name + ' (' + deptName(ME.dept) + ')' : '로그인 필요', 17, ME ? UI.white : HEX(C.orange), { fontStyle: '700' })
         .setOrigin(1, 0.5).setShadow(0, 2, '#000000', 6, false, true);
 
+      // 효과음 켜고 끄기(홈페이지 버튼 옆)
+      const sb = panelButton(this, 202, 36, 118, 46, 'home', () => { Sfx.toggle(); sbText.setText(soundLabel()).setColor(Sfx.on ? UI.white : UI.sub); });
+      const sbText = txt(this, 0, 1, soundLabel(), 16, Sfx.on ? UI.white : UI.sub, { fontStyle: '700' }).setOrigin(0.5);
+      sb.content.add(sbText);
+
       // 로고(그대로)
       const sub = txt(this, W / 2, 262, '사내물류 피킹 게임', 16, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
       const subBg = this.add.graphics();
@@ -631,6 +689,7 @@
       this.path = []; this.pendingRack = null; this.shipPending = false; this.drag = null;
       this.orderNo = 0; this.orderUI = null; this.toastObj = null; this.allDoneShown = false;
       this.rackMarks = []; this.selected = null; this.selFx = null; this.pathKey = '';
+      this.lastTick = 0;
       this.clock = performance.now();   // 게임 시간은 실제 시계로 잰다
 
       V3.init(this, MAP3D);
@@ -1189,13 +1248,18 @@
       if (this.modal) { this.modal.destroy(); this.modal = null; this.selectRack(null); }
     }
 
-    confirmBox(msg, okLabel, cancelLabel, onOk, onCancel) {
+    confirmBox(msg, okLabel, cancelLabel, onOk, onCancel, withSound) {
       if (this.modal) return;
       const m = this.openModalBase(0);
+      const h = withSound ? 356 : 270;
       const g = this.add.graphics();
-      g.fillStyle(0xffffff, 1); g.fillRoundedRect(40, 360, 460, 270, 20);
+      g.fillStyle(0xffffff, 1); g.fillRoundedRect(40, 360, 460, h, 20);
       m.add(g);
-      m.add(this.add.zone(W / 2, 495, 460, 270).setInteractive());
+      m.add(this.add.zone(W / 2, 360 + h / 2, 460, h).setInteractive());
+      if (withSound) {
+        const b = makeButton(this, W / 2, 665, 420, 66, soundLabel(), { fill: 0x5b6b85, size: 21 }, () => { Sfx.toggle(); b.setLabel(soundLabel()); });
+        m.add(b);
+      }
       m.add(txt(this, W / 2, 445, msg, 20, HEX(C.ink), { align: 'center', lineSpacing: 8, wordWrap: { width: 410, useAdvancedWrap: true } }).setOrigin(0.5));
       m.add(makeButton(this, 160, 570, 200, 76, cancelLabel, { fill: C.navy2, size: 22 }, () => { this.closeModal(); if (onCancel) onCancel(); }));
       m.add(makeButton(this, 380, 570, 200, 76, okLabel, { fill: C.blue, size: 22 }, () => { this.closeModal(); onOk(); }));
@@ -1208,7 +1272,7 @@
       this.paused = !ta;
       this.confirmBox((ta ? '타임어택 시간은 계속 흐릅니다.\n게임을 그만둘까요?' : '게임을 그만두고\n처음 화면으로 갈까요?') + '\n(이번 점수는 저장되지 않습니다)', '그만두기', '계속하기',
         () => { this.over = true; this.scene.start('Menu'); },
-        () => { this.paused = false; });
+        () => { this.paused = false; }, true);
     }
 
     // --- 선반 창: 상품과 수량 고르기 ---
@@ -1315,6 +1379,7 @@
       this.score += delta;
       this.refreshOrder();
       if (bad) this.warnLines(p);
+      Sfx.play(bad ? 'bad' : 'pick');
       const nm = p.name + ' ' + p.code;
       let msg;
       if (!line) msg = nm + '은(는) 주문에 없는 상품입니다\n오피킹 ' + bad + '개 (−' + bad * PTS.mispick + '점)';
@@ -1362,6 +1427,7 @@
       }
       const penalty = miss * PTS.missing;
       this.shipEffect(); this.selectRack(null);
+      Sfx.play(complete ? 'ship' : 'part');
       this.stats.missing += miss; this.stats.timeBonus += timeBonus; this.stats.routeBonus += routeBonus; this.stats.orders++;
       this.score += timeBonus + routeBonus - penalty;
       const parts = [];
@@ -1380,6 +1446,7 @@
 
     timeUp() {
       this.over = true;
+      Sfx.play('end');
       this.closeModal();
       this.path = []; this.marker.clear(); this.pathG.clear();
       const c = this.add.container(W / 2, H / 2).setDepth(200);
@@ -1461,6 +1528,10 @@
       const dt = Math.min(real, 0.25);  // 한 번에 걷는 거리는 제한(순간이동 방지)
       this.elapsed += real;
       if (this.mode === 'ta' && this.elapsed >= TA_TIME) { this.elapsed = TA_TIME; this.updateHud(); this.timeUp(); return; }
+      if (this.mode === 'ta') {
+        const left = Math.ceil(TA_TIME - this.elapsed);
+        if (left <= 10 && left !== this.lastTick) { this.lastTick = left; Sfx.play('tick'); }
+      }
 
       let move = SPEED * dt;
       const moving = this.path.length > 0;
@@ -1606,6 +1677,7 @@
     backgroundColor: HEX(C.bg),
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 2 },
+    audio: { noAudio: true },   // 효과음은 Sfx가 직접 낸다
     render: { antialias: true },
     banner: false,
     scene: [Boot, Menu, Play, Result]
@@ -1616,5 +1688,5 @@
   window.addEventListener('resize', refit);
   window.addEventListener('orientationchange', refit);
   // 시험용: 브라우저 콘솔에서 상태를 볼 수 있게 둔다
-  window.__picker = { game, RACKS, PRODUCTS, findPath, optimalRoute };
+  window.__picker = { game, RACKS, PRODUCTS, findPath, optimalRoute, Sfx };
 })();
