@@ -1,26 +1,57 @@
 /* INPLANT PICKER - 사내물류 피킹 게임
- * 그림은 모두 코드로 그린 도형이다. 외부 그림 파일은 쓰지 않는다.
+ * 창고·선반·지게차·처음 화면 큰 그림은 Blender로 미리 구운 WebP(assets/), 상품 아이콘과 화면 글자·버튼은 코드로 그린다.
  * 홈페이지 로그인 정보(같은 사이트 저장소의 토큰)로 기록을 서버에 남기고, 타임어택 점수로 월간 순위를 매긴다(2026-12-06).
  * 외부 열람·기타부서(GUEST)와 열람 전용(VIEW_EXEC) 계정은 게임만 하고 기록은 남기지 않는다.
+ * 3D 그림판(2026-12-07 STEP 3): 게임 규칙은 예전 평면 지도 좌표(논리 좌표)로만 계산하고,
+ * 화면에는 view3d.js가 앞쪽 3/4 시점 그림(Blender로 미리 구운 PNG)으로 바꿔 그린다.
  */
 'use strict';
 (function () {
   // ===== 기본 값 =====
   const W = 540, H = 960;                       // 논리 화면 크기 (9:16)
   const Z = (window.devicePixelRatio || 1) >= 1.5 ? 2 : 1; // 고해상도 화면이면 2배로 그림
-  const FONT = "'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif";
+  // 글꼴: 홈페이지와 같은 Pretendard(index.html이 홈페이지와 똑같은 주소로 불러 브라우저 저장본을 함께 씀)
+  const FONT = "'Pretendard Variable','Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif";
+  const SCRIPT_SRC = (document.currentScript && document.currentScript.src) || 'game.js';
+  // 색: 지시서 UI 색(네이비 #0B1F3A, 짙은 네이비 #07172B, 파랑 #2468D8, 밝은 파랑 #4D91FF, 노랑 #F5C542, 초록 #26A269, 바탕 #E8EDF3)
   const C = {
-    bg: 0x0b1f3a, navy: 0x12305a, navy2: 0x1d3f73, blue: 0x2f6fdf, blueL: 0x6fa3ff,
-    sky: 0xe8f0fb, white: 0xffffff, floor: 0xdde5ef, floorLine: 0xcbd6e4,
-    rack: 0x1b3a66, box: 0xc9a46a, boxDark: 0xa58350, yellow: 0xf2c94c,
-    green: 0x1f9d63, red: 0xe0464e, orange: 0xf2994a, gray: 0x8a9bb3, ink: 0x14284a
+    bg: 0x0b1f3a, dark: 0x07172b, navy: 0x12305a, navy2: 0x1d3f73, blue: 0x2468d8, blueL: 0x4d91ff,
+    sky: 0xe8edf3, white: 0xffffff, floor: 0xdde5ef, floorLine: 0xcbd6e4,
+    rack: 0x1b3a66, box: 0xc9a46a, boxDark: 0xa58350, yellow: 0xf5c542,
+    green: 0x26a269, red: 0xe0464e, orange: 0xf2994a, gray: 0x8a9bb3, ink: 0x14284a,
+    tile: 0x0f2748, tileLine: 0x24456f, track: 0xdde5ef
   };
   const HEX = (n) => '#' + n.toString(16).padStart(6, '0');
 
-  const TILE = 36, COLS = 15, ROWS = 16, MAP_Y = 250;
+  const TILE = 36, COLS = 15, ROWS = 16, MAP_Y = 250;  // MAP_Y: 논리 좌표의 지도 위쪽(화면 위치와는 따로)
+  const V3 = window.View3D;
+  const MAP3D = 328;          // 3D 지도에서 0행 바닥선의 화면 y
+  const SHIP_TOP = 836;       // 창고 그림 아래 끝 = 출하 영역 시작
   const SPEED = 150;          // 작업자 걷는 속도 (화면 점/초). 한 칸 = 1m
   const TA_TIME = 90;         // 타임어택 시간(초)
   const PTS = { correct: 50, mispick: 40, missing: 80, timePerSec: 5, routeMax: 150 };
+  /* 결과 등급(화면에만 보임, 점수·서버 기록과는 상관없음). 정확도 = 정확 피킹 / (정확 + 오피킹 + 누락)
+   * 기본 모드: S 정확도 100%·동선 보너스 120점 이상·시간 보너스 있음 / A 정확도 90% 이상·누락 없음 / B 정확도 70% 이상 / 그 밖 C
+   * 타임어택: S 출하 7건 이상·정확도 95% 이상 / A 5건·90% / B 3건·75% / 그 밖 C */
+  const GRADE = {
+    basic: { S: { acc: 1, route: 120 }, A: { acc: 0.9 }, B: { acc: 0.7 } },
+    ta: { S: { orders: 7, acc: 0.95 }, A: { orders: 5, acc: 0.9 }, B: { orders: 3, acc: 0.75 } }
+  };
+  const GRADE_COLOR = { S: 0xf5c542, A: 0x4d91ff, B: 0x26a269, C: 0x8a9bb3 };
+  function accuracyOf(s) { const n = s.correct + s.mispick + s.missing; return n ? s.correct / n : 0; }
+  function gradeOf(mode, s) {
+    const acc = accuracyOf(s);
+    if (mode === 'ta') {
+      const g = GRADE.ta;
+      for (const k of ['S', 'A', 'B']) if (s.orders >= g[k].orders && acc >= g[k].acc) return k;
+      return 'C';
+    }
+    const g = GRADE.basic;
+    if (s.orders >= 1 && acc >= g.S.acc && s.routeBonus >= g.S.route && s.timeBonus > 0) return 'S';
+    if (s.orders >= 1 && acc >= g.A.acc && s.missing === 0) return 'A';
+    if (acc >= g.B.acc) return 'B';
+    return 'C';
+  }
 
   // ===== 홈페이지 로그인 =====
   const HOME = '../../';
@@ -189,7 +220,7 @@
       g.fillStyle(c.disabled ? 0x7d8ba1 : c.fill, 1);
       g.fillRoundedRect(-w / 2, -h / 2 + (pressed ? 4 : 0), w, h, r);
       if (opts.stroke) { g.lineStyle(2, opts.stroke, 1); g.strokeRoundedRect(-w / 2, -h / 2 + (pressed ? 4 : 0), w, h, r); }
-      t.y = pressed ? 4 : 0;
+      t.y = (pressed ? 4 : 0) + (opts.labelY || 0);
       t.setAlpha(c.disabled ? 0.75 : 1);
     };
     const z = scene.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
@@ -208,7 +239,7 @@
     return c;
   }
 
-  // ===== 그림 만들기 (상품 아이콘, 작업자) =====
+  // ===== 그림 만들기 (상품 아이콘) =====
   function drawIcon(g, shape, v, S) {
     const s = S / 100, k = v === 1 ? 0.8 : 1.0;
     const P = (x, y) => ({ x: (50 + (x - 50) * k) * s, y: (50 + (y - 50) * k) * s });
@@ -304,23 +335,13 @@
     g.lineStyle(S * 0.025, 0xffffff, 1); g.strokeCircle(S * 0.85, S * 0.15, S * 0.1);
   }
 
-  function drawWorker(g) {
-    // 위에서 내려다본 작업자. 오른쪽(+x)을 바라본다. 80x80
-    g.fillStyle(0x000000, 0.2); g.fillEllipse(40, 44, 52, 58);
-    g.fillStyle(0x1f5fcf, 1); g.fillRoundedRect(54, 18, 22, 44, 5);       // 피킹 바구니
-    g.fillStyle(0x8fb8ff, 1); g.fillRoundedRect(58, 22, 14, 36, 3);
-    g.fillStyle(0x1d3f73, 1); g.fillRoundedRect(38, 18, 20, 9, 4); g.fillRoundedRect(38, 53, 20, 9, 4); // 팔
-    g.fillStyle(0xf2994a, 1); g.fillEllipse(36, 40, 30, 52);              // 안전 조끼
-    g.fillStyle(0xf7f1d6, 1); g.fillRect(27, 16, 5, 48);                  // 반사띠
-    g.fillStyle(0xffffff, 1); g.fillCircle(39, 40, 12);                   // 안전모
-    g.lineStyle(2, 0x9fb0c8, 1); g.strokeCircle(39, 40, 12);
-    g.fillStyle(0x2f6fdf, 1); g.fillRect(28, 38, 22, 4);
-    g.fillStyle(0xdfe7f2, 1); g.fillEllipse(51, 40, 7, 18);              // 모자 챙
-  }
-
   // ===== 시작 준비 장면 =====
   class Boot extends Phaser.Scene {
     constructor() { super('Boot'); }
+    preload() {
+      V3.preload(this, 'assets/');
+      UI_ICONS.forEach((n) => this.load.image('ui_' + n, 'assets/ui_' + n + '.webp'));
+    }
     create() {
       const S = 224;
       PRODUCTS.forEach((p) => {
@@ -329,91 +350,236 @@
         g.generateTexture('ico_' + p.id, S, S);
         g.destroy();
       });
-      const w = this.make.graphics({ x: 0, y: 0, add: false });
-      drawWorker(w); w.generateTexture('worker', 80, 80); w.destroy();
-      this.scene.start('Menu');
+      // 글꼴을 다 받은 뒤 그린다(캔버스 글자는 글꼴이 늦게 오면 다른 글꼴로 남는다). 2.5초가 지나면 그냥 시작
+      let started = false;
+      const go = () => { if (!started) { started = true; this.scene.start('Menu'); } };
+      waitFonts().then(go, go);
+      this.time.delayedCall(2500, go);
     }
+  }
+  /* Pretendard는 글자 묶음별로 나눠 받는 방식이라, 게임에 쓰는 글자를 모아 미리 받아 둔다 */
+  function waitFonts() {
+    if (!document.fonts || !document.fonts.load || typeof fetch !== 'function') return Promise.resolve();
+    return fetch(SCRIPT_SRC).then((r) => r.text()).then((src) => {
+      const extra = ME ? (ME.name || '') + deptName(ME.dept) : '';
+      const set = new Set((src + extra + '0123456789,:%m·▶◀−+/()!?.').split('').filter((ch) => ch.charCodeAt(0) > 31));
+      const sample = [...set].join('');
+      return Promise.all(['500', '800'].map((w) => document.fonts.load(w + ' 20px "Pretendard Variable"', sample)));
+    });
+  }
+
+  // ===== 메뉴용 산업용 금속 패널(2026-12-08) =====
+  // 빛은 모두 왼쪽 위에서: 위 모서리 밝게, 아래 모서리 어둡게, 그림자는 오른쪽 아래로 부드럽게.
+  // 캔버스 2D로 한 번 그려 그림(텍스처)으로 저장해 두고 다시 쓴다(WebGL·캔버스 어느 쪽에서도 같은 모양).
+  const UI_ICONS = ['clipboard', 'stopwatch', 'trophy', 'manual', 'home', 'arrowW', 'arrowG', 'badge'];
+  const UI = { white: '#f5f8fc', sub: '#b8c7d9', gold: '#f5c542' };
+  const PANEL = {
+    blue: { top: '#3079ee', bot: '#1547a6', border: ['#8fbcff', '#5d9bff', '#2c63c4'], sheen: 0.2, lines: 0.03 },
+    dark: { top: '#162d50', bot: '#081629', border: ['#ffe6a0', '#f5c542', '#8f6a1c'], sheen: 0.1, lines: 0.035 },
+    rank: { top: '#1b3b6b', bot: '#0b1f3e', border: ['#ffe6a0', '#f5c542', '#8f6a1c'], sheen: 0.12, lines: 0.03 },
+    guide: { top: '#0f2546', bot: '#08182f', border: ['#3f73c0', '#2c5799', '#1b3a6b'], sheen: 0.06, lines: 0.02, shadow: 0.5 },
+    home: { top: '#28497e', bot: '#13294d', border: ['#86b2f5', '#4d91ff', '#2a4f8a'], sheen: 0.16, lines: 0.03 },
+    pillB: { top: '#4a92ff', bot: '#1d5ad0', border: ['#d2e4ff', '#a9cbff', '#3d74d6'], sheen: 0.28, lines: 0, radius: 12 },
+    pillT: { top: '#24436f', bot: '#0f2240', border: ['#ffe6a0', '#f5c542', '#8f6a1c'], sheen: 0.14, lines: 0, radius: 12 }
+  };
+  const PAD = 16;
+  function rrect(ctx, x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  // mode: 'n' 보통, 'p' 눌림, 'h' 밝게 덮을 판(마우스를 올렸을 때)
+  function panelTexture(scene, styleName, w, h, mode) {
+    const key = 'pn_' + styleName + '_' + w + 'x' + h + '_' + mode;
+    if (scene.textures.exists(key)) return key;
+    const st = PANEL[styleName], r = st.radius || 16;
+    const cw = (w + PAD * 2) * Z, ch = (h + PAD * 2) * Z;
+    const tex = scene.textures.createCanvas(key, cw, ch);
+    const ctx = tex.getContext();
+    ctx.scale(Z, Z);
+    const x = PAD, y = PAD + (mode === 'p' ? 2 : 0);
+    if (mode === 'h') {                  // 덮개: 패널 모양만 흰색
+      rrect(ctx, x, y, w, h, r); ctx.fillStyle = '#ffffff'; ctx.fill();
+      tex.refresh(); return key;
+    }
+    // 1) 바닥 그림자(오른쪽 아래). 그림자 값은 화면 픽셀 단위라 Z를 곱한다
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,' + (st.shadow || 0.55) + ')';
+    ctx.shadowBlur = (mode === 'p' ? 5 : 12) * Z;
+    ctx.shadowOffsetX = (mode === 'p' ? 1 : 3) * Z; ctx.shadowOffsetY = (mode === 'p' ? 2 : 6) * Z;
+    rrect(ctx, x, y, w, h, r); ctx.fillStyle = st.bot; ctx.fill();
+    ctx.restore();
+    ctx.save(); rrect(ctx, x, y, w, h, r); ctx.clip();
+    // 2) 바탕: 위 → 아래 그러데이션
+    let g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, st.top); g.addColorStop(1, st.bot);
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    // 3) 왼쪽 위 빛, 오른쪽 아래 그늘
+    g = ctx.createLinearGradient(x, y, x + w, y + h);
+    g.addColorStop(0, 'rgba(255,255,255,0.10)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,0.20)');
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    // 4) 금속 결(가는 가로줄). 같은 모양이 나오게 고정 난수
+    if (st.lines) {
+      let seed = 7;
+      for (let yy = y; yy < y + h; yy += 1.5) {
+        seed = (seed * 9301 + 49297) % 233280;
+        ctx.fillStyle = 'rgba(255,255,255,' + (st.lines * seed / 233280).toFixed(3) + ')';
+        ctx.fillRect(x, yy, w, 0.6);
+      }
+    }
+    // 5) 위쪽 반사광(띠)과 아래쪽 안쪽 그늘
+    g = ctx.createLinearGradient(0, y, 0, y + h * 0.5);
+    g.addColorStop(0, 'rgba(255,255,255,' + st.sheen + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, h * 0.5);
+    g = ctx.createLinearGradient(0, y + h - 14, 0, y + h);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.28)');
+    ctx.fillStyle = g; ctx.fillRect(x, y + h - 14, w, 14);
+    if (mode === 'p') { ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(x, y, w, h); }
+    ctx.restore();
+    // 6) 모서리 깎임(베벨): 안쪽 선, 위는 밝게 아래는 어둡게
+    g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, 'rgba(255,255,255,0.40)'); g.addColorStop(0.35, 'rgba(255,255,255,0.06)'); g.addColorStop(1, 'rgba(0,0,0,0.40)');
+    ctx.strokeStyle = g; ctx.lineWidth = 1.5;
+    rrect(ctx, x + 1.75, y + 1.75, w - 3.5, h - 3.5, Math.max(2, r - 1.75)); ctx.stroke();
+    // 7) 바깥 테두리: 왼쪽 위 밝음 → 가운데 → 오른쪽 아래 어두움(금 테두리는 반사광처럼 보임)
+    g = ctx.createLinearGradient(x, y, x + w * 0.6, y + h * 1.4);
+    g.addColorStop(0, st.border[0]); g.addColorStop(0.45, st.border[1]); g.addColorStop(1, st.border[2]);
+    ctx.strokeStyle = g; ctx.lineWidth = 1.4;
+    rrect(ctx, x + 0.7, y + 0.7, w - 1.4, h - 1.4, r); ctx.stroke();
+    tex.refresh();
+    return key;
+  }
+  // 그림만 있는 패널(누르지 않음)
+  function metalPanel(scene, x, y, w, h, styleName) {
+    return scene.add.image(x, y, panelTexture(scene, styleName, w, h, 'n')).setScale(1 / Z);
+  }
+  // 누르는 패널: 기본은 튀어나와 있고, 마우스를 올리면 조금 밝게, 누르면 실제로 눌리듯 2점 내려간다
+  function panelButton(scene, x, y, w, h, styleName, onClick) {
+    const c = scene.add.container(x, y);
+    const kN = panelTexture(scene, styleName, w, h, 'n'), kP = panelTexture(scene, styleName, w, h, 'p');
+    const kH = panelTexture(scene, styleName, w, h, 'h');
+    const img = scene.add.image(0, 0, kN).setScale(1 / Z);
+    const hi = scene.add.image(0, 0, kH).setScale(1 / Z).setAlpha(0);
+    const content = scene.add.container(0, 0);
+    const z = scene.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
+    c.add([img, hi, content, z]);
+    c.content = content;
+    const press = (on) => { img.setTexture(on ? kP : kN); content.y = on ? 2 : 0; hi.y = on ? 2 : 0; };
+    z.on('pointerover', () => hi.setAlpha(0.07));
+    z.on('pointerdown', () => { c.pressed = true; press(true); });
+    z.on('pointerout', () => { c.pressed = false; press(false); hi.setAlpha(0); });
+    z.on('pointerup', () => { const was = c.pressed; c.pressed = false; press(false); if (was && onClick) onClick(); });
+    return c;
+  }
+  // 한 줄 안에 색이 다른 글자 여러 개(순위·점수 강조)
+  function richLine(scene, parent, x, y, parts) {
+    if (parent.richParts) parent.richParts.forEach((t) => t.destroy());
+    let cx = x; parent.richParts = [];
+    parts.forEach(([str, size, color, weight]) => {
+      const t = txt(scene, cx, y, str, size, color, { fontStyle: weight || '500' }).setOrigin(0, 0.5);
+      parent.add(t); parent.richParts.push(t); cx += t.width;
+    });
   }
 
   // ===== 처음 화면 =====
+  // 위: 3D 창고 큰 그림(Blender로 구운 hero) + 홈페이지 버튼·이름 + 로고 / 아래: 모드 카드 2개, 월간 순위, 게임 방법
   class Menu extends Phaser.Scene {
     constructor() { super('Menu'); }
     create() {
       setupCam(this);
       const best = loadBest();
-      const g = this.add.graphics();
-      // 바탕 줄무늬
-      g.fillStyle(C.navy, 0.5);
-      for (let y = 0; y < H; y += 48) g.fillRect(0, y, W, 2);
-
       this.alive = true;
       this.events.once('shutdown', () => { this.alive = false; });
-      // 위쪽: 홈페이지로 가기, 로그인한 사람
-      makeButton(this, 70, 36, 116, 46, '◀ 홈페이지', { fill: C.navy2, size: 16, radius: 12 }, () => { location.href = HOME; });
-      txt(this, W - 24, 36, ME ? ME.name + ' (' + deptName(ME.dept) + ')' : '로그인 필요', 17, ME ? '#ffffff' : HEX(C.orange), { fontStyle: 'bold' }).setOrigin(1, 0.5);
 
-      txt(this, W / 2, 92, '사내물류 피킹 게임', 20, HEX(C.blueL), { fontStyle: 'bold' }).setOrigin(0.5);
-      txt(this, W / 2, 146, 'INPLANT', 56, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
-      txt(this, W / 2, 202, 'PICKER', 56, HEX(C.blueL), { fontStyle: 'bold' }).setOrigin(0.5);
+      // 큰 그림: 아주 천천히 다가가는 움직임
+      const HERO_H = 360;
+      const hero = this.add.image(W / 2, HERO_H / 2, 'v3d_hero').setDisplaySize(W, HERO_H);
+      const s0 = hero.scaleX;
+      this.tweens.add({ targets: hero, scaleX: s0 * 1.05, scaleY: s0 * 1.05, duration: 9000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      // 위·아래 어둡게(글자가 잘 보이게). 띠를 여러 장 겹쳐 그러데이션처럼
+      const fade = this.add.graphics();
+      for (let i = 0; i < 20; i++) { fade.fillStyle(C.dark, 0.7 * (1 - i / 20)); fade.fillRect(0, i * 5, W, 5); }
+      for (let i = 0; i < 32; i++) { fade.fillStyle(C.bg, Math.pow(i / 31, 1.6)); fade.fillRect(0, 200 + i * 5, W, 5); }
+      fade.fillStyle(C.bg, 1); fade.fillRect(0, HERO_H, W, H - HERO_H);
 
-      // 작은 창고 그림
-      const iy = 250;
-      g.fillStyle(C.floor, 1); g.fillRoundedRect(30, iy, 480, 120, 16);
-      [iy + 14, iy + 78].forEach((ry) => {
-        g.fillStyle(C.rack, 1); g.fillRoundedRect(50, ry, 440, 28, 4);
-        for (let x = 56; x < 484; x += 36) { g.fillStyle(C.box, 1); g.fillRect(x, ry + 4, 30, 20); g.fillStyle(C.boxDark, 1); g.fillRect(x + 13, ry + 4, 4, 20); }
-      });
-      g.lineStyle(3, C.yellow, 1);
-      for (let x = 50; x < 490; x += 30) g.lineBetween(x, iy + 60, x + 14, iy + 60);
-      const wk = this.add.image(80, iy + 60, 'worker').setDisplaySize(46, 46);
-      this.tweens.add({
-        targets: wk, x: 460, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
-        onYoyo: () => { wk.rotation = Math.PI; }, onRepeat: () => { wk.rotation = 0; }
-      });
+      // 위쪽: 홈페이지로 가기(금속 집 아이콘), 로그인한 사람
+      const hb = panelButton(this, 72, 36, 124, 46, 'home', () => { location.href = HOME; });
+      hb.content.add([this.add.image(-37, 0, 'ui_home').setDisplaySize(38, 38),
+        txt(this, -16, 1, '홈페이지', 16, UI.white, { fontStyle: '700' }).setOrigin(0, 0.5)]);
+      txt(this, W - 22, 36, ME ? ME.name + ' (' + deptName(ME.dept) + ')' : '로그인 필요', 17, ME ? UI.white : HEX(C.orange), { fontStyle: '700' })
+        .setOrigin(1, 0.5).setShadow(0, 2, '#000000', 6, false, true);
+
+      // 로고(그대로)
+      const sub = txt(this, W / 2, 262, '사내물류 피킹 게임', 16, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
+      const subBg = this.add.graphics();
+      subBg.fillStyle(C.dark, 0.82); subBg.fillRoundedRect(W / 2 - sub.width / 2 - 14, 249, sub.width + 28, 26, 13);
+      subBg.lineStyle(1, C.blueL, 0.8); subBg.strokeRoundedRect(W / 2 - sub.width / 2 - 13.5, 249.5, sub.width + 27, 25, 13);
+      sub.setDepth(1); subBg.setDepth(0.9);
+      const l1 = txt(this, 0, 306, 'INPLANT ', 50, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5).setShadow(0, 3, '#000000', 10, false, true);
+      const l2 = txt(this, 0, 306, 'PICKER', 50, HEX(C.blueL), { fontStyle: 'bold' }).setOrigin(0, 0.5).setShadow(0, 3, '#000000', 10, false, true);
+      l1.x = (W - l1.width - l2.width) / 2; l2.x = l1.x + l1.width;
+      const bar = this.add.graphics(); bar.fillStyle(C.yellow, 1); bar.fillRoundedRect(W / 2 - 30, 340, 60, 5, 2.5);
 
       // 로그인하지 않았으면 게임 대신 로그인 안내
       if (!ME) {
-        g.fillStyle(C.navy, 1); g.fillRoundedRect(30, 410, 480, 300, 18);
-        txt(this, W / 2, 490, '홈페이지에 로그인한 직원만\n이용할 수 있습니다', 26, '#ffffff', { fontStyle: 'bold', align: 'center', lineSpacing: 10 }).setOrigin(0.5);
-        txt(this, W / 2, 566, '로그인한 뒤 메뉴의 [피킹 게임]에서 다시 들어오세요', 17, '#dbe7ff', { align: 'center' }).setOrigin(0.5);
-        makeButton(this, W / 2, 640, 420, 84, '홈페이지에서 로그인', { size: 26, radius: 16 }, () => { location.href = HOME; });
+        metalPanel(this, W / 2, 505, 500, 250, 'guide');
+        txt(this, W / 2, 448, '홈페이지에 로그인한 직원만\n이용할 수 있습니다', 25, UI.white, { fontStyle: '800', align: 'center', lineSpacing: 10 }).setOrigin(0.5);
+        txt(this, W / 2, 518, '로그인한 뒤 메뉴의 [피킹 게임]에서 다시 들어오세요', 16, UI.sub, { fontStyle: '500', align: 'center' }).setOrigin(0.5);
+        const lb = panelButton(this, W / 2, 582, 440, 66, 'blue', () => { location.href = HOME; });
+        lb.content.add(txt(this, 0, 0, '홈페이지에서 로그인', 23, '#ffffff', { fontStyle: '800' }).setOrigin(0.5));
+        this.drawGuide(650);
         return;
       }
 
+      // 게임 모드 카드 2개(나란히, 구조 같음): 기본 = 블루 메탈, 타임어택 = 다크 메탈 + 금 테두리
       const bestText = {};
-      const card = (y, mode, title, desc) => {
-        const b = makeButton(this, W / 2, y, 480, 120, '', { fill: mode === 'basic' ? C.blue : C.navy2, radius: 18, stroke: mode === 'basic' ? null : C.blueL }, () => this.scene.start('Play', { mode }));
-        b.add(txt(this, -214, -22, title, 30, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5));
-        b.add(txt(this, -214, 20, desc, 18, '#dbe7ff').setOrigin(0, 0.5));
-        bestText[mode] = txt(this, 214, -22, '최고 ' + fmtNum(best[mode]) + '점', 18, HEX(C.yellow), { fontStyle: 'bold' }).setOrigin(1, 0.5);
-        b.add(bestText[mode]);
-        b.add(txt(this, 214, 20, '시작 ▶', 20, '#ffffff', { fontStyle: 'bold' }).setOrigin(1, 0.5));
+      const card = (x, mode) => {
+        const ta = mode === 'ta';
+        const b = panelButton(this, x, 466, 244, 176, ta ? 'dark' : 'blue', () => this.scene.start('Play', { mode }));
+        const k = b.content;
+        // 꼬리표
+        const chipT = txt(this, 0, -62, ta ? '월간 순위' : '연습', 12, ta ? HEX(C.ink) : UI.white, { fontStyle: '800' }).setOrigin(0, 0.5);
+        const cw = chipT.width + 18, chip = this.add.graphics();
+        if (ta) { chip.fillStyle(0xf5c542, 1); chip.fillRoundedRect(-106, -73, cw, 22, 11); chip.fillStyle(0xffffff, 0.35); chip.fillRoundedRect(-104, -72, cw - 4, 7, 4); }
+        else { chip.fillStyle(0xffffff, 0.16); chip.fillRoundedRect(-106, -73, cw, 22, 11); chip.lineStyle(1, 0xffffff, 0.45); chip.strokeRoundedRect(-105.5, -72.5, cw - 1, 21, 11); }
+        chipT.x = -106 + 9;
+        k.add([chip, chipT,
+          this.add.image(76, -44, ta ? 'ui_stopwatch' : 'ui_clipboard').setDisplaySize(74, 74),
+          txt(this, -106, -18, ta ? '타임어택' : '기본 모드', 27, UI.white, { fontStyle: '800', letterSpacing: -0.5 }).setOrigin(0, 0.5)
+            .setShadow(0, 1, 'rgba(0,0,0,0.35)', 2, false, true),
+          txt(this, -106, 14, ta ? '90초 동안 최대한 많이 출하' : '주문 1건을 빠르고 정확하게', 14, ta ? UI.sub : '#d6e4ff', { fontStyle: '500' }).setOrigin(0, 0.5)]);
+        // 새긴 듯한 구분선(어두운 줄 + 밝은 줄)
+        const ln = this.add.graphics();
+        ln.lineStyle(1, 0x000000, 0.3); ln.lineBetween(-106, 33, 106, 33);
+        ln.lineStyle(1, 0xffffff, 0.14); ln.lineBetween(-106, 34, 106, 34);
+        k.add(ln);
+        k.add(txt(this, -106, 47, '최고 기록', 12, ta ? UI.sub : '#c9dcff', { fontStyle: '600' }).setOrigin(0, 0.5));
+        bestText[mode] = txt(this, -106, 68, fmtNum(best[mode]) + '점', 19, UI.gold, { fontStyle: '700' }).setOrigin(0, 0.5);
+        k.add(bestText[mode]);
+        // 시작 버튼(조작 패널 버튼처럼 튀어나온 알약 모양). 카드 전체를 눌러도 시작
+        const pill = metalPanel(this, 64, 58, 88, 36, ta ? 'pillT' : 'pillB');
+        k.add([pill,
+          txt(this, 46, 58, '시작', 17, ta ? UI.gold : '#ffffff', { fontStyle: '800' }).setOrigin(0.5).setShadow(0, 1, 'rgba(0,0,0,0.4)', 2, false, true),
+          this.add.image(84, 58, ta ? 'ui_arrowG' : 'ui_arrowW').setDisplaySize(26, 26)]);
         return b;
       };
-      card(446, 'basic', '기본 모드', '주문 1건, 연습용');
-      card(580, 'ta', '타임어택', '90초 · 월간 순위에 들어감');
+      card(142, 'basic');
+      card(398, 'ta');
 
-      // 월간 순위 보기와 내 순위
-      let rankSub = null;
+      // 월간 순위 · 시상대
+      let rankBox = null;
       if (CAN_SEE_RANK) {
-        const rb = makeButton(this, W / 2, 692, 480, 80, '', { fill: 0x163a6b, radius: 16, stroke: C.yellow }, () => { location.href = RANK_URL; });
-        rb.add(txt(this, -214, -14, '월간 순위 · 시상대 보기', 22, HEX(C.yellow), { fontStyle: 'bold' }).setOrigin(0, 0.5));
-        rankSub = txt(this, -214, 18, RANKED ? '이번 달 내 순위를 불러오는 중' : '열람 전용 계정은 순위에 들어가지 않습니다', 16, '#dbe7ff').setOrigin(0, 0.5);
-        rb.add(rankSub);
-        rb.add(txt(this, 214, 0, '▶', 22, HEX(C.yellow), { fontStyle: 'bold' }).setOrigin(1, 0.5));
+        const rb = panelButton(this, W / 2, 602, 500, 74, 'rank', () => { location.href = RANK_URL; });
+        rb.content.add([this.add.image(-212, -1, 'ui_trophy').setDisplaySize(66, 66),
+          txt(this, -176, -14, '월간 순위 · 시상대 보기', 20, UI.gold, { fontStyle: '800', letterSpacing: -0.3 }).setOrigin(0, 0.5),
+          this.add.image(222, 0, 'ui_arrowG').setDisplaySize(28, 28)]);
+        rankBox = this.add.container(0, 0); rb.content.add(rankBox);
+        richLine(this, rankBox, -176, 16, [[RANKED ? '이번 달 내 순위를 불러오는 중' : '열람 전용 계정은 순위에 들어가지 않습니다', 15, UI.sub]]);
       } else {
-        txt(this, W / 2, 692, '이 계정은 게임만 할 수 있고\n월간 순위에는 들어가지 않습니다', 18, '#dbe7ff', { align: 'center', lineSpacing: 6 }).setOrigin(0.5);
+        txt(this, W / 2, 602, '이 계정은 게임만 할 수 있고\n월간 순위에는 들어가지 않습니다', 17, UI.sub, { fontStyle: '500', align: 'center', lineSpacing: 6 }).setOrigin(0.5);
       }
 
-      // 하는 법
-      g.fillStyle(C.navy, 1); g.fillRoundedRect(30, 752, 480, 178, 16);
-      txt(this, 54, 770, '하는 법', 19, HEX(C.yellow), { fontStyle: 'bold' });
-      txt(this, 54, 800, [
-        '1. 위쪽 주문서에서 상품과 위치(예: A-1)를 확인',
-        '2. 선반을 누르거나 손가락으로 끌어서 이동',
-        '3. 선반 창에서 맞는 상품과 수량을 골라 담기',
-        '4. 다 담으면 아래 [출하하기]'
-      ].join('\n'), 17, '#dbe7ff', { lineSpacing: 8 });
+      this.drawGuide(656);
 
       // 서버 기록: 이번 달 순위와 모드별 최고점
       if (CAN_SEE_RANK) {
@@ -422,13 +588,38 @@
           const m = d.mine || {};
           ['basic', 'ta'].forEach((k) => {
             const v = Math.max(best[k] || 0, k === 'ta' ? m.bestTa || 0 : m.bestBasic || 0);
-            bestText[k].setText('최고 ' + fmtNum(v) + '점');
+            bestText[k].setText(fmtNum(v) + '점');
           });
-          if (RANKED && rankSub) rankSub.setText(m.rank ? '이번 달 내 순위 ' + m.rank + '위 (' + d.total + '명 중) · ' + fmtNum(m.score) + '점' : '이번 달 타임어택 기록이 아직 없습니다');
+          if (!RANKED) return;
+          if (m.rank) {
+            richLine(this, rankBox, -176, 16, [['이번 달 내 순위 ', 15, UI.sub], [m.rank + '위', 16, UI.gold, '800'],
+              [' (' + d.total + '명 중) · ', 15, UI.sub], [fmtNum(m.score) + '점', 16, UI.white, '700']]);
+          } else richLine(this, rankBox, -176, 16, [['이번 달 타임어택 기록이 아직 없습니다', 15, UI.sub]]);
         }, () => {
-          if (this.alive && RANKED && rankSub) rankSub.setText('순위를 불러오지 못했습니다');
+          if (this.alive && RANKED && rankBox) richLine(this, rankBox, -176, 16, [['순위를 불러오지 못했습니다', 15, UI.sub]]);
         });
       }
+    }
+
+    // 게임 방법: 읽기 쉬운 것이 먼저. 딥 네이비 패널 + 입체 번호 배지 + 밝은 회색 글
+    drawGuide(y) {
+      const h = H - 18 - y;
+      metalPanel(this, W / 2, y + h / 2, 500, h, 'guide');
+      this.add.image(48, y + 27, 'ui_manual').setDisplaySize(42, 42);
+      txt(this, 70, y + 27, '게임 방법', 18, UI.gold, { fontStyle: '800' }).setOrigin(0, 0.5);
+      const steps = [
+        '주문서에서 상품과 위치(예: A-1)를 확인',
+        '선반을 누르면 지게차가 그 앞으로 이동',
+        '맞는 상품과 수량을 골라 [담기]',
+        '다 담으면 [출하하기] · 잘못 담으면 감점'
+      ];
+      const step = (h - 54) / steps.length;
+      steps.forEach((s0, i) => {
+        const cy = y + 54 + step * (i + 0.5);
+        this.add.image(52, cy, 'ui_badge').setDisplaySize(36, 36);
+        txt(this, 51, cy, String(i + 1), 15, '#ffffff', { fontStyle: '800' }).setOrigin(0.5).setShadow(0, 1, 'rgba(0,0,0,0.45)', 2, false, true);
+        txt(this, 78, cy, s0, 16, '#d3dde9', { fontStyle: '500' }).setOrigin(0, 0.5);
+      });
     }
   }
 
@@ -445,82 +636,86 @@
       this.path = []; this.pendingRack = null; this.shipPending = false; this.drag = null;
       this.orderNo = 0; this.orderUI = null; this.toastObj = null; this.allDoneShown = false;
 
+      V3.init(this, MAP3D);
+      this.webgl = this.game.renderer.type === Phaser.WEBGL;
       this.drawMap();
-      this.marker = this.add.graphics().setDepth(3);
-      this.worker = this.add.image(START.c * TILE + TILE / 2, MAP_Y + START.r * TILE + TILE / 2, 'worker')
-        .setDisplaySize(46, 46).setDepth(5);
-      this.worker.rotation = -Math.PI / 2;
-      this.baseScale = this.worker.scaleX;
+      this.marker = this.add.graphics().setDepth(1.5);
+      // 논리 위치: 길찾기·거리·칸 판정은 이 값으로만 한다(예전 평면 지도와 같은 좌표)
+      this.lp = { x: START.c * TILE + TILE / 2, y: MAP_Y + START.r * TILE + TILE / 2 };
+      this.dir = 'up'; this.fkKey = '';
+      this.fkSh = V3.sprite(this, 'fork_up_sh', 0, 0).setDepth(1).setAlpha(0.45);
+      this.fk = V3.sprite(this, 'fork_up', 0, 0);
+      // 선반 뒤로 가면 가려진 부분만 파란 윤곽으로 비친다(가린 물체 모양으로 잘라 냄, WebGL)
+      this.ghost = V3.sprite(this, 'fork_up', 0, 0).setDepth(3.9).setTintFill(0x4d91ff).setAlpha(0.5).setVisible(false);
+      this.ghostBy = null;
+      this.placeWorker(0);
 
       this.buildHud();
-      this.shipBtn = makeButton(this, W / 2, 893, 500, 100, '출하하기', { size: 28, lineSpacing: 4, radius: 18 }, () => this.onShip());
+      this.shipBtn = makeButton(this, W / 2, (SHIP_TOP + H) / 2 - 2, 504, 96, '출하하기', { size: 28, lineSpacing: 4, radius: 18, labelY: -6 }, () => this.onShip());
+      this.shipBar = this.add.graphics();
+      this.shipBtn.add(this.shipBar);
       this.shipBtn.setDepth(20);
       this.setupInput();
       this.newOrder();
       this.toast(this.mode === 'ta' ? '90초 시작! 주문을 최대한 많이 출하하세요' : '선반을 누르면 그 앞으로 걸어갑니다');
     }
 
-    // --- 지도 그리기 ---
+    // --- 지도 그리기(3D 그림) ---
     drawMap() {
-      const g = this.add.graphics().setDepth(1);
-      // 위쪽 상태줄과 주문서 바탕
-      g.fillStyle(C.navy, 1); g.fillRect(0, 0, W, 70);
-      g.fillStyle(0x0f2a50, 1); g.fillRect(0, 70, W, 180);
-      // 바닥
-      g.fillStyle(C.floor, 1); g.fillRect(0, MAP_Y, W, ROWS * TILE);
-      g.lineStyle(1, C.floorLine, 1);
-      for (let c = 1; c < COLS; c++) g.lineBetween(c * TILE, MAP_Y, c * TILE, MAP_Y + ROWS * TILE);
-      for (let r = 1; r < ROWS; r++) g.lineBetween(0, MAP_Y + r * TILE, W, MAP_Y + r * TILE);
-      // 가운데 통로 안전선
-      g.lineStyle(3, C.yellow, 1);
-      for (let y = MAP_Y + 6; y < MAP_Y + 12.5 * TILE; y += 24) g.lineBetween(W / 2, y, W / 2, y + 12);
-      // 출하장
-      const dx = DOCK.c0 * TILE, dy = MAP_Y + DOCK.r0 * TILE, dw = (DOCK.c1 - DOCK.c0 + 1) * TILE, dh = (DOCK.r1 - DOCK.r0 + 1) * TILE;
-      g.fillStyle(0xfff1c2, 1); g.fillRect(dx, dy, dw, dh);
-      for (let x = dx, i = 0; x < dx + dw; x += 18, i++) { g.fillStyle(i % 2 ? C.ink : C.yellow, 1); g.fillRect(x, dy, 18, 7); }
-      g.fillStyle(C.ink, 1);
-      for (let i = 0; i < 3; i++) g.fillRect(dx + 30 + i * 112, MAP_Y + ROWS * TILE - 6, 80, 6); // 상차 도크 문
-      txt(this, dx + dw / 2, dy + dh / 2 + 6, '출하장', 26, HEX(C.ink), { fontStyle: 'bold' }).setOrigin(0.5).setAlpha(0.35).setDepth(2);
-      // 팔레트 적치
-      [0, 13].forEach((c0) => {
-        const px = c0 * TILE, py = MAP_Y + 13 * TILE;
-        g.fillStyle(0xb98a52, 1); g.fillRect(px + 3, py + 3, TILE * 2 - 6, TILE * 3 - 6);
-        g.fillStyle(0x94683a, 1);
-        for (let y = py + 10; y < py + TILE * 3 - 6; y += 16) g.fillRect(px + 3, y, TILE * 2 - 6, 3);
-        for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) {
-          const bx = px + 6 + c * 31, by = py + 7 + r * 33;
-          g.fillStyle(C.box, 1); g.fillRect(bx, by, 28, 29);
-          g.fillStyle(C.boxDark, 1); g.fillRect(bx + 12, by, 4, 29);
-        }
-        g.fillStyle(0xffffff, 0.18); g.fillRect(px + 3, py + 3, TILE * 2 - 6, TILE * 3 - 6);
-      });
-      // 선반
+      const g = this.add.graphics().setDepth(0.5);
+      // 화면 나눔: 상태줄 0~70, 주문서 70~299, 창고 그림 299~836(바닥 그림 크기 그대로), 출하 영역 836~960
+      g.fillStyle(C.dark, 1); g.fillRect(0, 0, W, 70);
+      g.fillStyle(C.bg, 1); g.fillRect(0, 70, W, 230);
+      g.fillStyle(C.dark, 1); g.fillRect(0, SHIP_TOP, W, H - SHIP_TOP);
+      g.fillStyle(C.blueL, 0.25); g.fillRect(0, 70, W, 1); g.fillRect(0, SHIP_TOP, W, 1);
+      // 창고 바닥 한 장(바닥선, 통로, 출하장, 상차 도크까지 그려져 있음)
+      V3.sprite(this, 'floor', 0, 0).setDepth(0);
+      // 앞뒤를 가리는 물체: 선반 8개와 팔레트 대기 구역 2곳
+      this.occluders = [];
+      const addOcc = (img) => {
+        const o = { img, mask: this.webgl ? img.createBitmapMask() : null };
+        this.occluders.push(o);
+        return o;
+      };
       RACKS.forEach((rk) => {
-        const x = rk.c0 * TILE, y = MAP_Y + rk.row * TILE, w = (rk.c1 - rk.c0 + 1) * TILE;
-        g.fillStyle(0x000000, 0.15); g.fillRect(x + 3, y + 4, w, TILE);
-        g.fillStyle(C.rack, 1); g.fillRect(x, y + 1, w, TILE - 2);
-        g.fillStyle(C.blue, 1); g.fillRect(x, y + 1, w, 3); g.fillRect(x, y + TILE - 4, w, 3);
-        [0, 1, 3, 4].forEach((k) => {
-          const bx = x + k * TILE + 4, by = y + 6;
-          g.fillStyle(C.box, 1); g.fillRect(bx, by, TILE - 8, TILE - 12);
-          g.fillStyle(C.boxDark, 1); g.fillRect(bx + (TILE - 8) / 2 - 2, by, 4, TILE - 12);
-          g.fillStyle(variantColor(k < 2 ? 1 : 2), 1); g.fillRect(bx + 2, by + 2, 7, 5);
-        });
-        txt(this, x + 2.5 * TILE, y + TILE / 2, rk.id, 22, HEX(C.yellow), { fontStyle: 'bold' }).setOrigin(0.5).setDepth(2);
+        // 선반마다 실린 물건이 다른 그림(이름판 글자도 그림에 들어 있음)
+        V3.sprite(this, 'rack_' + rk.id + '_sh', rk.c0, rk.row).setDepth(1).setAlpha(0.42);
+        rk.img = V3.sprite(this, 'rack_' + rk.id, rk.c0, rk.row).setDepth(V3.depthAt(rk.row + 0.5));
+        addOcc(rk.img);
       });
+      [0, 13].forEach((c0) => {
+        V3.sprite(this, 'pal_sh', c0, 13).setDepth(1).setAlpha(0.42);
+        addOcc(V3.sprite(this, 'pal', c0, 13).setDepth(V3.depthAt(13.2)));
+      });
+      // 누름 판정은 앞쪽(화면 아래) 물체부터 본다
+      this.rackHit = RACKS.slice().sort((p, q) => q.row - p.row);
     }
 
     // --- 위쪽 상태줄 ---
     buildHud() {
+      // 산업용 계기판처럼: 메뉴 + 숫자 칸 4개(시간, 점수, 이동거리, 오피킹)
       const d = 21;
-      const menuBtn = makeButton(this, 44, 35, 72, 48, '메뉴', { fill: C.navy2, size: 18, radius: 12 }, () => this.askQuit());
+      const menuBtn = makeButton(this, 40, 35, 60, 54, '메뉴', { fill: C.navy2, size: 16, radius: 12 }, () => this.askQuit());
       menuBtn.setDepth(d);
-      txt(this, 98, 18, this.mode === 'ta' ? '남은 시간' : '작업 시간', 14, HEX(C.gray)).setOrigin(0, 0.5).setDepth(d);
-      this.hudTime = txt(this, 98, 46, '0:00', 28, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(d);
-      txt(this, 250, 18, '점수', 14, HEX(C.gray)).setOrigin(0, 0.5).setDepth(d);
-      this.hudScore = txt(this, 250, 46, '0', 28, HEX(C.yellow), { fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(d);
-      txt(this, 392, 18, '이동 · 오피킹', 14, HEX(C.gray)).setOrigin(0, 0.5).setDepth(d);
-      this.hudMove = txt(this, 392, 46, '0m · 0', 22, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(d);
+      const g = this.add.graphics().setDepth(20);
+      const x0 = 78, tw = (W - 8 - x0) / 4;
+      const tiles = [
+        ['time', this.mode === 'ta' ? '남은 시간' : '작업 시간', '#ffffff'],
+        ['score', '점수', HEX(C.yellow)],
+        ['move', '이동거리', '#ffffff'],
+        ['mis', '오피킹', '#ffffff']
+      ];
+      this.hud = {};
+      tiles.forEach(([k, label, col], i) => {
+        const x = x0 + i * tw + 3, w = tw - 6;
+        g.fillStyle(C.tile, 1); g.fillRoundedRect(x, 8, w, 54, 10);
+        g.lineStyle(1, C.tileLine, 1); g.strokeRoundedRect(x + 0.5, 8.5, w - 1, 53, 10);
+        txt(this, x + 10, 21, label, 12, '#8ea3c0', { fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(d);
+        this.hud[k] = txt(this, x + 10, 44, k === 'move' ? '0m' : (k === 'time' ? '0:00' : '0'), 24, col, { fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(d);
+      });
+      this.hudTime = this.hud.time; this.hudScore = this.hud.score;
+      // 타임어택: 남은 시간 막대(상태줄 아래 끝)
+      if (this.mode === 'ta') { this.taBar = this.add.graphics().setDepth(d); this.taBarW = -1; }
     }
 
     updateHud() {
@@ -534,13 +729,26 @@
       if (this.hudTime.style.color !== col) this.hudTime.setColor(col);
       const sStr = fmtNum(this.score);
       if (this.hudScore.text !== sStr) this.hudScore.setText(sStr);
-      const mStr = Math.round(this.distPx / TILE) + 'm · ' + this.stats.mispick;
-      if (this.hudMove.text !== mStr) this.hudMove.setText(mStr);
+      const mStr = Math.round(this.distPx / TILE) + 'm';
+      if (this.hud.move.text !== mStr) this.hud.move.setText(mStr);
+      const xStr = String(this.stats.mispick);
+      if (this.hud.mis.text !== xStr) this.hud.mis.setText(xStr).setColor(this.stats.mispick ? HEX(C.red) : '#ffffff');
+      if (this.taBar) {
+        const bw = Math.round((W - 16) * t / TA_TIME);
+        if (bw !== this.taBarW) {
+          this.taBarW = bw;
+          this.taBar.clear();
+          this.taBar.fillStyle(C.tile, 1); this.taBar.fillRoundedRect(8, 64, W - 16, 4, 2);
+          if (bw > 0) { this.taBar.fillStyle(t < 15 ? C.red : C.yellow, 1); this.taBar.fillRoundedRect(8, 64, bw, 4, 2); }
+        }
+      }
     }
 
     // --- 조작: 누르기와 끌기 ---
     setupInput() {
-      const mapZone = this.add.zone(W / 2, MAP_Y + ROWS * TILE / 2, W, ROWS * TILE).setInteractive();
+      // 누르는 영역: 창고 그림 전체(위쪽 벽부터 출하장 앞 턱까지)
+      const zTop = 300, zBot = MAP3D + ROWS * V3.rowH + 20;
+      const mapZone = this.add.zone(W / 2, (zTop + zBot) / 2, W, zBot - zTop).setInteractive();
       mapZone.on('pointerdown', (p) => {
         if (this.modal || this.over) return;
         this.drag = { x: p.worldX, y: p.worldY, moved: false, last: -1 };
@@ -550,7 +758,7 @@
         if (!d || this.modal || this.over || !p.isDown) return;
         if (!d.moved && Math.hypot(p.worldX - d.x, p.worldY - d.y) < 14) return;
         d.moved = true;
-        const t = this.tileAt(p.worldX, p.worldY);
+        const t = this.groundTile(p.worldX, p.worldY);
         if (!t || t.i === d.last) return;
         d.last = t.i;
         if (WALK[t.i]) { this.pendingRack = null; this.shipPending = false; this.goTo([t.i]); }
@@ -558,7 +766,7 @@
       this.input.on('pointerup', (p) => {
         const d = this.drag; this.drag = null;
         if (!d || this.modal || this.over) return;
-        const t = this.tileAt(p.worldX, p.worldY);
+        const t = this.screenTile(p.worldX, p.worldY);
         if (!t) return;
         if (!d.moved || RACK_AT[t.i] >= 0) this.tapTile(t);
       });
@@ -582,7 +790,31 @@
       if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return null;
       return { c, r, i: idx(c, r) };
     }
-    curTile() { return this.tileAt(this.worker.x, this.worker.y); }
+    curTile() { return this.tileAt(this.lp.x, this.lp.y); }
+
+    /* 화면 → 바닥 칸(그림 높이는 보지 않음). 끌어서 걷기에 쓴다. */
+    groundTile(x, y) {
+      const g = V3.toGrid(x, y);
+      const c = Math.floor(g.c), r = Math.floor(g.r);
+      if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return null;
+      return { c, r, i: idx(c, r) };
+    }
+    /* 화면 → 누른 칸. 선반 그림(위로 솟은 부분 포함)의 보이는 곳을 누르면 그 선반 칸으로 본다. */
+    screenTile(x, y) {
+      for (const rk of this.rackHit) {
+        if (!this.hitImage(rk.img, x, y)) continue;
+        const c = Math.max(rk.c0, Math.min(rk.c1, Math.floor(x / TILE)));
+        return { c, r: rk.row, i: idx(c, rk.row) };
+      }
+      return this.groundTile(x, y);
+    }
+    hitImage(img, x, y) {
+      if (!img.getBounds().contains(x, y)) return false;
+      const lx = Math.floor((x - img.x) / img.scaleX + img.displayOriginX);
+      const ly = Math.floor((y - img.y) / img.scaleY + img.displayOriginY);
+      const a = this.textures.getPixelAlpha(lx, ly, img.texture.key);
+      return a === null || a > 40;
+    }
 
     tapTile(t) {
       this.shipPending = false;
@@ -620,7 +852,7 @@
       else {
         const cur = this.curTile(); from = cur.i;
         const cx = cur.c * TILE + TILE / 2, cy = MAP_Y + cur.r * TILE + TILE / 2;
-        if (Math.hypot(this.worker.x - cx, this.worker.y - cy) > 0.5) pre = [from];
+        if (Math.hypot(this.lp.x - cx, this.lp.y - cy) > 0.5) pre = [from];
       }
       const p = findPath(from, targets);
       if (!p) return false;
@@ -632,10 +864,11 @@
 
     showMarker(i) {
       const c = i % COLS, r = (i / COLS) | 0;
-      const x = c * TILE + TILE / 2, y = MAP_Y + r * TILE + TILE / 2;
+      const p = V3.project(c + 0.5, r + 0.5);           // 바닥에 누운 원(납작한 타원)
+      const ew = 30, eh = 30 * V3.rowH / TILE;
       this.marker.clear();
-      this.marker.lineStyle(3, C.blue, 0.9); this.marker.strokeCircle(x, y, 13);
-      this.marker.fillStyle(C.blue, 0.25); this.marker.fillCircle(x, y, 13);
+      this.marker.lineStyle(3, C.blue, 0.9); this.marker.strokeEllipse(p.x, p.y, ew, eh);
+      this.marker.fillStyle(C.blue, 0.25); this.marker.fillEllipse(p.x, p.y, ew, eh);
       this.marker.setAlpha(1);
     }
 
@@ -672,19 +905,43 @@
       const c = this.add.container(0, 0).setDepth(20);
       this.orderUI = c;
       const o = this.order;
-      c.add(txt(this, 22, 92, '주문서 #' + o.no, 20, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5));
-      c.add(txt(this, W - 22, 92, '목표시간 ' + fmtTime(o.target), 16, HEX(C.blueL), { fontStyle: 'bold' }).setOrigin(1, 0.5));
+      // 머리줄: 주문 번호, (타임어택) 출하 건수, 목표시간
+      const title = txt(this, 18, 90, '주문서 #' + o.no, 20, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+      c.add(title);
+      const chip = (xr, str, col) => {
+        const t = txt(this, 0, 90, str, 14, HEX(col), { fontStyle: 'bold' }).setOrigin(1, 0.5);
+        const w = t.width + 20; t.x = xr - 10;
+        const g = this.add.graphics();
+        g.fillStyle(C.tile, 1); g.fillRoundedRect(xr - w, 77, w, 26, 13);
+        g.lineStyle(1, col, 0.7); g.strokeRoundedRect(xr - w + 0.5, 77.5, w - 1, 25, 13);
+        c.add([g, t]);
+        return xr - w - 8;
+      };
+      let xr = chip(W - 14, '목표 ' + fmtTime(o.target), C.blueL);
+      if (this.mode === 'ta') chip(xr, '출하 ' + this.stats.orders + '건', C.yellow);
+      // 상품 카드: 2개 이하면 가로로 길게 한 줄씩, 3~4개면 2칸씩
+      const wide = o.lines.length <= 2;
       o.lines.forEach((l, i) => {
-        const col = i % 2, row = (i / 2) | 0;
-        const x0 = 16 + col * 258, y0 = 110 + row * 70, w = 250, h = 64;
+        const col = wide ? 0 : i % 2, row = wide ? i : (i / 2) | 0;
+        const w = wide ? W - 28 : 250, h = 76;
+        const x0 = 14 + col * 262, y0 = 110 + row * 84;
         const bg = this.add.graphics();
-        const icon = this.add.image(x0 + 34, y0 + h / 2, 'ico_' + l.p.id).setDisplaySize(52, 52);
-        const name = txt(this, x0 + 66, y0 + 18, l.p.name + ' ' + l.p.code, 17, HEX(C.ink), { fontStyle: 'bold' }).setOrigin(0, 0.5);
-        const loc = txt(this, x0 + 66, y0 + 45, '위치 ' + l.p.loc, 15, HEX(C.blue), { fontStyle: 'bold' }).setOrigin(0, 0.5);
-        const qty = txt(this, x0 + w - 12, y0 + 45, '', 20, HEX(C.ink), { fontStyle: 'bold' }).setOrigin(1, 0.5);
-        c.add([bg, icon, name, loc, qty]);
-        l.ui = { bg, qty, x0, y0, w, h };
+        const icon = this.add.image(x0 + 42, y0 + h / 2, 'ico_' + l.p.id).setDisplaySize(52, 52);
+        const name = txt(this, x0 + 78, y0 + 21, l.p.name + ' ' + l.p.code, 17, HEX(C.ink), { fontStyle: 'bold' }).setOrigin(0, 0.5);
+        const loc = txt(this, x0 + 88, y0 + 45, '위치 ' + l.p.loc, 14, HEX(C.blue), { fontStyle: 'bold' }).setOrigin(0, 0.5);
+        const qty = txt(this, x0 + w - 12, y0 + 45, '', 19, HEX(C.ink), { fontStyle: 'bold' }).setOrigin(1, 0.5);
+        // 완료 표시: 초록 동그라미에 체크
+        const check = this.add.container(x0 + w - 18, y0 + 18);
+        const cg = this.add.graphics();
+        cg.fillStyle(C.green, 1); cg.fillCircle(0, 0, 11);
+        cg.lineStyle(3, 0xffffff, 1); cg.beginPath(); cg.moveTo(-5, 0); cg.lineTo(-1.5, 4); cg.lineTo(5.5, -4); cg.strokePath();
+        check.add(cg); check.setVisible(false);
+        c.add([bg, icon, name, loc, qty, check]);
+        l.ui = { bg, qty, check, x0, y0, w, h, locW: loc.width, done: false };
       });
+      // 주문 전체 진행 막대(창고 그림 바로 위)
+      this.orderBar = this.add.graphics();
+      c.add(this.orderBar);
     }
 
     refreshOrder() {
@@ -692,16 +949,40 @@
       this.order.lines.forEach((l) => {
         picked += l.picked; total += l.qty;
         const u = l.ui, done = l.picked >= l.qty;
-        u.bg.clear();
-        u.bg.fillStyle(done ? 0xd9f3e6 : 0xf4f7fc, 1);
-        u.bg.fillRoundedRect(u.x0, u.y0, u.w, u.h, 12);
-        if (done) { u.bg.lineStyle(3, C.green, 1); u.bg.strokeRoundedRect(u.x0, u.y0, u.w, u.h, 12); }
-        u.qty.setText(done ? '완료 ' + l.qty + '개' : l.picked + ' / ' + l.qty + '개');
+        // 띠 색: 아직 안 담음 파랑, 담는 중 노랑, 다 담음 초록
+        const tone = done ? C.green : (l.picked > 0 ? C.yellow : C.blue);
+        const g = u.bg, x = u.x0, y = u.y0, w = u.w, h = u.h;
+        g.clear();
+        g.fillStyle(0x000000, 0.22); g.fillRoundedRect(x, y + 3, w, h, 12);
+        g.fillStyle(done ? 0xe7f6ee : 0xffffff, 1); g.fillRoundedRect(x, y, w, h, 12);
+        g.fillStyle(tone, 1); g.fillRoundedRect(x, y, 7, h, { tl: 12, bl: 12, tr: 0, br: 0 });
+        if (done) { g.lineStyle(2, C.green, 1); g.strokeRoundedRect(x + 1, y + 1, w - 2, h - 2, 11); }
+        // 위치 칸
+        g.fillStyle(done ? 0xd3eedf : 0xe6eefc, 1); g.fillRoundedRect(x + 78, y + 34, u.locW + 20, 22, 6);
+        // 이 상품 진행 막대
+        const bx = x + 78, bw = w - 90, by = y + 64;
+        g.fillStyle(C.track, 1); g.fillRoundedRect(bx, by, bw, 5, 2.5);
+        const f = Math.min(1, l.picked / l.qty);
+        if (f > 0) { g.fillStyle(tone, 1); g.fillRoundedRect(bx, by, Math.max(5, bw * f), 5, 2.5); }
+        u.qty.setText(done ? '완료' : l.picked + ' / ' + l.qty + '개');
         u.qty.setColor(done ? HEX(C.green) : HEX(C.ink));
+        u.qty.x = u.x0 + u.w - 12;
+        u.check.setVisible(done);
+        if (done && !u.done) { u.check.setScale(0.2); this.tweens.add({ targets: u.check, scale: 1, duration: 260, ease: 'Back.easeOut' }); }
+        u.done = done;
       });
       const all = picked >= total;
-      this.shipBtn.setLabel(all ? '출하하기  (다 담음)' : '출하하기  ' + picked + ' / ' + total + '개');
+      // 주문 전체 진행 막대
+      const ob = this.orderBar, ow = W - 28;
+      ob.clear();
+      ob.fillStyle(C.tile, 1); ob.fillRoundedRect(14, 282, ow, 6, 3);
+      if (picked > 0) { ob.fillStyle(all ? C.green : C.blueL, 1); ob.fillRoundedRect(14, 282, Math.max(6, ow * picked / total), 6, 3); }
+      this.shipBtn.setLabel(all ? '출하하기  ' + total + ' / ' + total + '개 완료' : '출하하기  ' + picked + ' / ' + total + '개');
       this.shipBtn.setFill(all ? C.green : C.blue);
+      const sb = this.shipBar;
+      sb.clear();
+      sb.fillStyle(0x000000, 0.2); sb.fillRoundedRect(-200, 28, 400, 6, 3);
+      if (picked > 0) { sb.fillStyle(0xffffff, 0.85); sb.fillRoundedRect(-200, 28, Math.max(6, 400 * picked / total), 6, 3); }
       if (all && !this.allDoneShown) { this.allDoneShown = true; this.toast('다 담았습니다. [출하하기]를 누르세요'); }
       if (!all) this.allDoneShown = false;
     }
@@ -751,15 +1032,18 @@
     // --- 선반 창: 상품과 수량 고르기 ---
     openPick(rk) {
       if (this.modal || this.over) return;
-      const m = this.openModalBase(MAP_Y - 2);
-      const py = 262, ph = 556;
+      // 주문서는 보이게 두고 창고 그림 위에만 창을 띄운다
+      const m = this.openModalBase(300);
+      const py = 304, ph = 556;
       const g = this.add.graphics();
       g.fillStyle(0x000000, 0.25); g.fillRoundedRect(24, py + 6, 496, ph, 20);
       g.fillStyle(0xffffff, 1); g.fillRoundedRect(20, py, 500, ph, 20);
-      g.fillStyle(C.navy, 1); g.fillRoundedRect(20, py, 500, 64, { tl: 20, tr: 20, bl: 0, br: 0 });
+      g.fillStyle(C.bg, 1); g.fillRoundedRect(20, py, 500, 64, { tl: 20, tr: 20, bl: 0, br: 0 });
+      g.fillStyle(C.yellow, 1); g.fillRoundedRect(38, py + 12, 40, 40, 8);
       m.add(g);
       m.add(this.add.zone(W / 2, py + ph / 2, 500, ph).setInteractive());
-      m.add(txt(this, 44, py + 32, rk.id + ' 선반', 26, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+      m.add(txt(this, 58, py + 32, rk.id, 26, HEX(C.bg), { fontStyle: 'bold' }).setOrigin(0.5));
+      m.add(txt(this, 90, py + 32, '선반', 24, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5));
       m.add(makeButton(this, 458, py + 32, 92, 46, '닫기', { fill: C.navy2, size: 18, radius: 12 }, () => this.closeModal()));
       m.add(txt(this, W / 2, py + 92, '상품을 고르고 수량을 정한 뒤 [담기]', 17, HEX(C.gray)).setOrigin(0.5));
 
@@ -926,7 +1210,7 @@
     }
     toast(str) {
       if (this.toastObj) { this.toastObj.destroy(); this.toastObj = null; }
-      const c = this.add.container(W / 2, MAP_Y + 34).setDepth(90);
+      const c = this.add.container(W / 2, MAP3D + 8).setDepth(90);
       const t = txt(this, 0, 0, str, 18, '#ffffff', { fontStyle: 'bold', align: 'center', wordWrap: { width: 460, useAdvancedWrap: true } }).setOrigin(0.5);
       const w = Math.min(500, t.displayWidth + 36), h = t.displayHeight + 20;
       const g = this.add.graphics();
@@ -938,6 +1222,32 @@
         this.toastObj = null;
         this.tweens.add({ targets: c, alpha: 0, duration: 300, onComplete: () => c.destroy() });
       });
+    }
+
+    // --- 지게차 그리기: 논리 위치 → 화면 ---
+    placeWorker(bob) {
+      const c = this.lp.x / TILE, r = (this.lp.y - MAP_Y) / TILE;
+      const key = 'fork_' + this.dir;
+      if (this.fkKey !== key) {
+        this.fkKey = key;
+        this.fk.setTexture('v3d_' + key); this.ghost.setTexture('v3d_' + key); this.fkSh.setTexture('v3d_' + key + '_sh');
+      }
+      V3.place(this.fk, key, c, r); V3.place(this.fkSh, key + '_sh', c, r);
+      this.fk.y -= bob;
+      this.fk.setDepth(V3.depthAt(r));
+      // 지게차보다 앞에 있고 그림이 겹치는 물체가 있으면, 가려진 부분만 윤곽으로 보여 준다
+      let by = null;
+      if (this.webgl) {
+        const fb = this.fk.getBounds();
+        for (const o of this.occluders) {
+          if (o.img.depth > this.fk.depth && Phaser.Geom.Intersects.RectangleToRectangle(fb, o.img.getBounds())) { by = o; break; }
+        }
+      }
+      if (by) {
+        V3.place(this.ghost, key, c, r); this.ghost.y = this.fk.y;
+        if (this.ghostBy !== by) { this.ghost.setMask(by.mask); this.ghostBy = by; }
+      }
+      this.ghost.setVisible(!!by);
     }
 
     // --- 매 장면마다 ---
@@ -952,17 +1262,17 @@
       while (move > 0 && this.path.length) {
         const n = this.path[0];
         const tx = (n % COLS) * TILE + TILE / 2, ty = MAP_Y + ((n / COLS) | 0) * TILE + TILE / 2;
-        const dx = tx - this.worker.x, dy = ty - this.worker.y, d = Math.hypot(dx, dy);
-        if (d > 0.01) this.worker.rotation = Math.atan2(dy, dx);
+        const dx = tx - this.lp.x, dy = ty - this.lp.y, d = Math.hypot(dx, dy);
+        if (d > 0.01) this.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
         if (d <= move) {
-          this.worker.setPosition(tx, ty); this.distPx += d; move -= d; this.path.shift();
+          this.lp.x = tx; this.lp.y = ty; this.distPx += d; move -= d; this.path.shift();
           if (!this.path.length) { this.arrive(); break; }
         } else {
-          this.worker.x += dx / d * move; this.worker.y += dy / d * move; this.distPx += move; move = 0;
+          this.lp.x += dx / d * move; this.lp.y += dy / d * move; this.distPx += move; move = 0;
         }
       }
-      if (moving) { this.walkT += dt; this.worker.setScale(this.baseScale * (1 + 0.05 * Math.abs(Math.sin(this.walkT * 11)))); }
-      else this.worker.setScale(this.baseScale);
+      if (moving) this.walkT += dt;
+      this.placeWorker(moving ? Math.abs(Math.sin(this.walkT * 11)) * 1.2 : 0);
       this.updateHud();
     }
   }
@@ -975,48 +1285,76 @@
       setupCam(this);
       const d = this.d, s = d.stats;
       const g = this.add.graphics();
-      txt(this, W / 2, 64, '작업 결과', 22, HEX(C.blueL), { fontStyle: 'bold' }).setOrigin(0.5);
-      txt(this, W / 2, 104, MODE_NAME[d.mode], 30, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
+      const grade = gradeOf(d.mode, s), acc = accuracyOf(s);
+      txt(this, W / 2, 40, '작업 결과', 18, HEX(C.blueL), { fontStyle: 'bold' }).setOrigin(0.5);
+      txt(this, W / 2, 74, MODE_NAME[d.mode], 28, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
 
-      g.fillStyle(C.navy, 1); g.fillRoundedRect(30, 140, 480, 190, 20);
-      txt(this, W / 2, 172, '총점', 18, HEX(C.gray)).setOrigin(0.5);
-      const scoreT = txt(this, W / 2, 232, '0', 76, HEX(C.yellow), { fontStyle: 'bold' }).setOrigin(0.5);
+      // 등급 + 총점 카드
+      g.fillStyle(C.dark, 1); g.fillRoundedRect(24, 104, 492, 190, 20);
+      g.lineStyle(1, C.tileLine, 1); g.strokeRoundedRect(24.5, 104.5, 491, 189, 20);
+      const gc = GRADE_COLOR[grade];
+      const badge = this.add.container(122, 199);
+      const bg = this.add.graphics();
+      bg.fillStyle(gc, 0.18); bg.fillCircle(0, 0, 70);
+      bg.lineStyle(6, gc, 1); bg.strokeCircle(0, 0, 62);
+      badge.add([bg,
+        txt(this, 0, -6, grade, 74, HEX(gc), { fontStyle: 'bold' }).setOrigin(0.5),
+        txt(this, 0, 42, '등급', 15, HEX(gc), { fontStyle: 'bold' }).setOrigin(0.5)]);
+      badge.setScale(0).setAlpha(0);
+      this.tweens.add({ targets: badge, scale: 1, alpha: 1, duration: 420, delay: 700, ease: 'Back.easeOut' });
+      txt(this, 214, 140, '최종 점수', 16, HEX(C.gray), { fontStyle: 'bold' }).setOrigin(0, 0.5);
+      const scoreT = txt(this, 212, 192, '0', 64, HEX(C.yellow), { fontStyle: 'bold' }).setOrigin(0, 0.5);
       const counter = { v: 0 };
       this.tweens.add({ targets: counter, v: d.score, duration: 900, ease: 'Cubic.easeOut', onUpdate: () => scoreT.setText(fmtNum(counter.v)) });
       if (d.isNew) {
-        const badge = this.add.container(W / 2, 298);
-        const bg = this.add.graphics(); bg.fillStyle(C.yellow, 1); bg.fillRoundedRect(-125, -18, 250, 36, 18);
-        badge.add([bg, txt(this, 0, 0, '내 최고점수 갱신!', 19, HEX(C.ink), { fontStyle: 'bold' }).setOrigin(0.5)]);
-        this.tweens.add({ targets: badge, scale: { from: 0.9, to: 1.06 }, duration: 600, yoyo: true, repeat: -1 });
+        const nb = this.add.container(310, 254);
+        const nbg = this.add.graphics(); nbg.fillStyle(C.yellow, 1); nbg.fillRoundedRect(-96, -17, 192, 34, 17);
+        nb.add([nbg, txt(this, 0, 0, '최고기록 갱신!', 17, HEX(C.ink), { fontStyle: 'bold' }).setOrigin(0.5)]);
+        this.tweens.add({ targets: nb, scale: { from: 0.94, to: 1.05 }, duration: 600, yoyo: true, repeat: -1 });
       } else {
-        txt(this, W / 2, 298, '내 최고점수 ' + fmtNum(d.best) + '점', 19, HEX(C.sky)).setOrigin(0.5);
+        txt(this, 214, 254, '내 최고기록 ' + fmtNum(d.best) + '점', 17, HEX(C.sky), { fontStyle: 'bold' }).setOrigin(0, 0.5);
       }
 
+      // 숫자 칸 6개
+      const tiles = [
+        ['총 작업시간', fmtTime(s.elapsed), '#ffffff'],
+        ['이동거리', s.distM + 'm', '#ffffff'],
+        ['오피킹', s.mispick + '회', s.mispick ? HEX(C.red) : '#ffffff'],
+        ['피킹 정확도', Math.round(acc * 100) + '%', acc >= 0.95 ? HEX(C.green) : '#ffffff'],
+        ['완료 주문', s.orders + '건', '#ffffff'],
+        ['최고기록', d.isNew ? '갱신' : '유지', d.isNew ? HEX(C.yellow) : '#ffffff']
+      ];
+      tiles.forEach(([label, val, col], i) => {
+        const x = 24 + (i % 3) * 166, y = 308 + ((i / 3) | 0) * 92, w = 160, h = 84;
+        g.fillStyle(C.tile, 1); g.fillRoundedRect(x, y, w, h, 14);
+        g.lineStyle(1, C.tileLine, 1); g.strokeRoundedRect(x + 0.5, y + 0.5, w - 1, h - 1, 14);
+        txt(this, x + 14, y + 22, label, 14, '#8ea3c0', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+        txt(this, x + 14, y + 56, val, 28, col, { fontStyle: 'bold' }).setOrigin(0, 0.5);
+      });
+
+      // 점수 내역
       const sign = (n, s0) => (n ? s0 + fmtNum(n) : '0');
       const rows = [
         ['정확 피킹', s.correct + '개', sign(s.correct * PTS.correct, '+'), C.green],
         ['오피킹', s.mispick + '개', sign(s.mispick * PTS.mispick, '−'), C.red],
         ['주문 누락', s.missing + '개', sign(s.missing * PTS.missing, '−'), C.red],
-        ['시간 보너스', '', sign(s.timeBonus, '+'), C.blueL],
-        ['동선 보너스', '', sign(s.routeBonus, '+'), C.blueL]
+        ['시간 보너스', '', sign(s.timeBonus, '+'), C.blue],
+        ['동선 보너스', '', sign(s.routeBonus, '+'), C.blue]
       ];
-      g.fillStyle(0xf4f7fc, 1); g.fillRoundedRect(30, 352, 480, 300, 20);
+      g.fillStyle(0xf4f7fc, 1); g.fillRoundedRect(24, 498, 492, 194, 18);
       rows.forEach((r, i) => {
-        const y = 386 + i * 56;
-        if (i) { g.lineStyle(1, 0xd3dce8, 1); g.lineBetween(50, y - 28, 490, y - 28); }
-        txt(this, 54, y, r[0], 21, HEX(C.ink), { fontStyle: 'bold' }).setOrigin(0, 0.5);
-        txt(this, 300, y, r[1], 19, HEX(C.gray)).setOrigin(1, 0.5);
-        txt(this, 486, y, r[2], 23, HEX(r[3] === C.blueL ? C.blue : r[3]), { fontStyle: 'bold' }).setOrigin(1, 0.5);
+        const y = 519 + i * 38;
+        if (i) { g.lineStyle(1, 0xd3dce8, 1); g.lineBetween(44, y - 19, 496, y - 19); }
+        txt(this, 46, y, r[0], 19, HEX(C.ink), { fontStyle: 'bold' }).setOrigin(0, 0.5);
+        txt(this, 300, y, r[1], 17, HEX(C.gray)).setOrigin(1, 0.5);
+        txt(this, 494, y, r[2], 21, HEX(r[3]), { fontStyle: 'bold' }).setOrigin(1, 0.5);
       });
-
-      const info = ['작업시간 ' + fmtTime(s.elapsed), '이동거리 ' + s.distM + 'm'];
-      if (d.mode === 'ta') info.push('출하 주문 ' + s.orders + '건');
-      txt(this, W / 2, 682, info.join('   ·   '), 19, HEX(C.sky)).setOrigin(0.5);
-      txt(this, W / 2, 712, '점수 기준: 정확 +' + PTS.correct + ' · 오피킹 −' + PTS.mispick + ' · 누락 −' + PTS.missing + ' (개당)', 15, HEX(C.gray)).setOrigin(0.5);
+      txt(this, W / 2, 708, '점수 기준: 정확 +' + PTS.correct + ' · 오피킹 −' + PTS.mispick + ' · 누락 −' + PTS.missing + ' (개당)', 13, HEX(C.gray)).setOrigin(0.5);
+      txt(this, W / 2, 730, d.mode === 'ta' ? '등급: 출하 주문 수와 피킹 정확도로 매깁니다' : '등급: 피킹 정확도, 동선, 작업시간으로 매깁니다', 14, '#8ea3c0').setOrigin(0.5);
 
       // 기록 저장 상태
-      g.fillStyle(0x163a6b, 1); g.fillRoundedRect(30, 740, 480, 62, 14);
-      const status = txt(this, W / 2, 771, '', 18, '#ffffff', { fontStyle: 'bold', align: 'center', wordWrap: { width: 450, useAdvancedWrap: true } }).setOrigin(0.5);
+      g.fillStyle(0x163a6b, 1); g.fillRoundedRect(24, 750, 492, 52, 14);
+      const status = txt(this, W / 2, 776, '', 16, '#ffffff', { fontStyle: 'bold', align: 'center', wordWrap: { width: 450, useAdvancedWrap: true } }).setOrigin(0.5);
       this.alive = true;
       this.events.once('shutdown', () => { this.alive = false; });
       const save = () => {
@@ -1042,11 +1380,11 @@
       if (RANKED) save();
       else status.setColor('#dbe7ff').setText(ME ? '이 계정은 게임만 할 수 있고 기록은 남지 않습니다' : '로그인하지 않아 기록이 남지 않습니다');
 
-      makeButton(this, 148, 856, 236, 84, '다시 하기', { size: 26, radius: 18 }, () => this.scene.start('Play', { mode: d.mode }));
-      makeButton(this, 392, 856, 236, 84, '처음 화면', { fill: C.navy2, size: 26, radius: 18, stroke: C.blueL }, () => this.scene.start('Menu'));
+      makeButton(this, 145, 862, 242, 80, '다시 하기', { size: 26, radius: 18 }, () => this.scene.start('Play', { mode: d.mode }));
+      makeButton(this, 395, 862, 242, 80, '처음 화면', { fill: C.navy2, size: 26, radius: 18, stroke: C.blueL }, () => this.scene.start('Menu'));
       if (CAN_SEE_RANK) {
         const link = txt(this, W / 2, 932, '월간 순위 · 시상대 보기 ▶', 19, HEX(C.yellow), { fontStyle: 'bold' }).setOrigin(0.5);
-        const z = this.add.zone(W / 2, 932, 320, 48).setInteractive({ useHandCursor: true });
+        const z = this.add.zone(W / 2, 932, 320, 44).setInteractive({ useHandCursor: true });
         z.on('pointerup', () => { location.href = RANK_URL; });
         link.setDepth(1);
       }
