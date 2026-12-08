@@ -33,3 +33,39 @@ body {
   text-align: center;
   margin-top: 40vh;
 }
+/* 불러오는 화면 */
+#load, #rotate {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  background: #0b1f3a;
+  color: #f5f8fc;
+  text-align: center;
+  word-break: keep-all;
+  font: 700 18px/1.5 'Pretendard Variable', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+#load { z-index: 5; }
+#load p, #rotate p { margin: 0; }
+.loadbar { width: min(240px, 70%); height: 8px; border-radius: 4px; background: #07172b; overflow: hidden; }
+.loadbar i { display: block; width: 0; height: 100%; background: #4d91ff; transition: width .2s; }
+#loadRetry {
+  min-height: 48px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 12px;
+  background: #2468d8;
+  color: #fff;
+  font: inherit;
+}
+#loadRetry[hidden] { display: none; }
+/* 손가락으로 쓰는 낮은 가로 화면(휴대폰을 눕힘)만. 태블릿·PC는 그대로 */
+#rotate { display: none; z-index: 6; }
+#rotate span { color: #b8c7d9; font-size: 14px; font-weight: 500; }
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  #rotate { display: flex; }
+}
