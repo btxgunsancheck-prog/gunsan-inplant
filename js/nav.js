@@ -17,11 +17,13 @@ const Nav = (() => {
   let items = [];
 
   const link = (label, href) => ({ label, href });
+  /* 게임 주소에 사이트 버전을 붙인다: 주소가 같으면 휴대폰이 받아 둔 예전 게임 화면을 최대 10분 다시 쓴다(2026-12-08) */
+  const GAME_URL = 'game/picker/?v=' + encodeURIComponent(document.documentElement.dataset.ver || '');
 
   function menus() {
     const u = App.user;
     /* 외부 열람·기타부서는 게임만 하고 순위는 보지 않는다(2026-12-06) */
-    const GAME_GUEST = { key: 'game', label: '피킹 게임', first: [link('게임 하기', 'game/picker/')], groups: [] };
+    const GAME_GUEST = { key: 'game', label: '피킹 게임', first: [link('게임 하기', GAME_URL)], groups: [] };
     /* 기타부서(외부 부서 직원): 공지(기타부서 공개 글), 생산계획, 팀 전체 KPI, 우수개선현황, 자료실(회사 규정·지침, 양식) */
     if (UI.has('OTHER')) {
       const nl = (App.home.notices || []).map((n) => link(n.title, '#/board/notice/' + n.id));
@@ -79,7 +81,7 @@ const Nav = (() => {
       { key: 'library', label: '자료실', first: [link('전체 자료', '#/library'), link('작업표준서', '#/library?cat=' + encodeURIComponent('작업표준서')), link('회사 규정·지침', '#/library?cat=' + encodeURIComponent('회사 규정·지침')), link('안전·교육', '#/library?cat=' + encodeURIComponent('안전·교육')), link('양식', '#/library?cat=' + encodeURIComponent('양식'))], groups: [] }
     ];
     /* 피킹 게임(2026-12-06): 게임 화면은 game/picker/(같은 사이트), 월간 순위는 #/game */
-    list.push({ key: 'game', label: '피킹 게임', first: [link('게임 하기', 'game/picker/'), link('월간 순위', '#/game')], groups: [] });
+    list.push({ key: 'game', label: '피킹 게임', first: [link('게임 하기', GAME_URL), link('월간 순위', '#/game')], groups: [] });
     if (admin.length) list.push({ key: 'admin', label: '관리', first: admin, groups: [] });
     return list;
   }

@@ -45,7 +45,7 @@
 
   Router.add('/game', (params, app, alive) => {
     const guest = UI.has('GUEST');
-    const start = h('a', { class: 'btn game-start-btn', href: 'game/picker/' }, '게임 시작');
+    const start = h('a', { class: 'btn game-start-btn', href: 'game/picker/?v=' + encodeURIComponent(document.documentElement.dataset.ver || '') }, '게임 시작');
     const intro = h('div', { class: 'card game-intro' },
       h('div', null,
         h('h2', null, 'INPLANT PICKER'),
