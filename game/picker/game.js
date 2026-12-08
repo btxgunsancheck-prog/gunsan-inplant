@@ -559,12 +559,14 @@
       // 서버 기록: 이번 달 순위와 모드별 최고점
       if (CAN_SEE_RANK) {
         Api.call('gameRank', {}).then((d) => {
-          if (!this.alive) return;
           const m = d.mine || {};
-          ['basic', 'ta'].forEach((k) => {
-            const v = Math.max(best[k] || 0, k === 'ta' ? m.bestTa || 0 : m.bestBasic || 0);
-            bestText[k].setText(fmtNum(v) + '점');
-          });
+          // 서버 최고점을 휴대폰에도 저장한다. 새 휴대폰에서 낮은 점수가 '최고기록 갱신'으로 뜨지 않게(화면을 벗어났어도 저장)
+          const saved = loadBest();
+          saved.basic = Math.max(saved.basic || 0, m.bestBasic || 0);
+          saved.ta = Math.max(saved.ta || 0, m.bestTa || 0);
+          saveBest(saved);
+          if (!this.alive) return;
+          ['basic', 'ta'].forEach((k) => bestText[k].setText(fmtNum(saved[k]) + '점'));
           if (!RANKED) return;
           if (m.rank) {
             richLine(this, rankBox, -176, 16, [['이번 달 내 순위 ', 15, UI.sub], [m.rank + '위', 16, UI.gold, '800'],
@@ -611,6 +613,7 @@
       this.path = []; this.pendingRack = null; this.shipPending = false; this.drag = null;
       this.orderNo = 0; this.orderUI = null; this.toastObj = null; this.allDoneShown = false;
       this.rackMarks = []; this.selected = null; this.selFx = null; this.pathKey = '';
+      this.clock = performance.now();   // 게임 시간은 실제 시계로 잰다
 
       V3.init(this, MAP3D);
       this.webgl = this.game.renderer.type === Phaser.WEBGL;
@@ -1180,8 +1183,10 @@
 
     askQuit() {
       if (this.over || this.modal) return;
-      this.paused = true;
-      this.confirmBox('게임을 그만두고\n처음 화면으로 갈까요?\n(이번 점수는 저장되지 않습니다)', '그만두기', '계속하기',
+      // 타임어택은 순위에 들어가므로 창을 열어도 시간이 흐른다. 기본 모드(연습)만 멈춘다
+      const ta = this.mode === 'ta';
+      this.paused = !ta;
+      this.confirmBox((ta ? '타임어택 시간은 계속 흐릅니다.\n게임을 그만둘까요?' : '게임을 그만두고\n처음 화면으로 갈까요?') + '\n(이번 점수는 저장되지 않습니다)', '그만두기', '계속하기',
         () => { this.over = true; this.scene.start('Menu'); },
         () => { this.paused = false; });
     }
@@ -1427,10 +1432,13 @@
     }
 
     // --- 매 장면마다 ---
-    update(time, delta) {
+    update() {
+      // 화면이 느리거나 다른 앱에 다녀와도 게임 시간은 실제 시계만큼 흐른다(멈춘 동안은 빼고)
+      const now = performance.now(), real = Math.max(0, now - this.clock) / 1000;
+      this.clock = now;
       if (this.over || this.paused) return;
-      const dt = Math.min(delta, 50) / 1000;
-      this.elapsed += dt;
+      const dt = Math.min(real, 0.25);  // 한 번에 걷는 거리는 제한(순간이동 방지)
+      this.elapsed += real;
       if (this.mode === 'ta' && this.elapsed >= TA_TIME) { this.elapsed = TA_TIME; this.updateHud(); this.timeUp(); return; }
 
       let move = SPEED * dt;
@@ -1540,7 +1548,7 @@
         Api.call('gameSave', {
           mode: d.mode, orders: s.orders, correct: s.correct, mispick: s.mispick, missing: s.missing,
           timeBonus: Math.round(s.timeBonus), routeBonus: Math.round(s.routeBonus), distM: Math.round(s.distM),
-          elapsed: d.mode === 'ta' ? TA_TIME : Math.max(3, Math.round(s.elapsed))
+          elapsed: d.mode === 'ta' ? TA_TIME : Math.min(3600, Math.max(3, Math.round(s.elapsed)))
         }).then((r) => {
           if (!this.alive) return;
           const m = r.mine || {};
