@@ -1400,7 +1400,8 @@ body { background-color: #F2F3F5; background-image: repeating-linear-gradient(13
   .home-grid .t-plan .hp-day { min-width: 0; white-space: nowrap; }
   .home-grid .t-plan .hp-lines { flex-wrap: nowrap; gap: 4px 14px; }
 }
-@media (max-width: 833px) { .t-plan.loading { min-height: 236px; } }
+@media (max-width: 833px) { .t-plan.loading { min-height: 128px; } }
+@media (max-width: 370px) { .t-plan .hp-day { font-size: 11px; } .t-plan .hp-lines { gap: 4px 5px; } .t-plan .hp-lines span { font-size: 10px; gap: 2px; } .t-plan .hp-lines strong { font-size: 14px; } }
 .t-plan .hp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 8px 0; }
 .t-plan .hp-row + .hp-row { border-top: 1px solid #e5e5ea; }
 .t-plan .hp-day { min-width: 190px; }
@@ -1409,9 +1410,14 @@ body { background-color: #F2F3F5; background-image: repeating-linear-gradient(13
 .t-plan .hp-lines strong { font-size: 20px; color: #1d1d1f; font-variant-numeric: tabular-nums; }
 @media (max-width: 833px) {
   .home-grid .t-plan { order: 0; }
-  .t-plan .hp-day { min-width: 100%; }
-  .t-plan .hp-lines { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; width: 100%; }
-  .t-plan .hp-lines span { flex-direction: column; align-items: center; gap: 0; }
+  /* 휴대폰: 오늘·다음 생산일을 각각 한 줄로 */
+  .home-grid .t-plan { padding-top: 12px; padding-bottom: 8px; }
+  .home-grid .t-plan > :first-child { margin-bottom: 0; }
+  .t-plan .hp-row { flex-wrap: nowrap; gap: 8px; padding: 6px 0; justify-content: space-between; }
+  .t-plan .hp-day { min-width: 0; white-space: nowrap; font-size: 12px; }
+  .t-plan .hp-lines { flex-wrap: nowrap; gap: 4px 8px; }
+  .t-plan .hp-lines span { gap: 3px; font-size: 11px; }
+  .t-plan .hp-lines strong { font-size: 16px; }
 }
 
 /* 피킹 게임과 월간 순위(2026-12-06) */
