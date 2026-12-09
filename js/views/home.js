@@ -57,7 +57,8 @@ const HomePlan = (() => {
     return [{ name: '오늘', date: today, v: days[today] }].concat(next ? [{ name: '다음 생산일', date: next, v: days[next] }] : []);
   }
   function draw(box, rows) {
-    if (!rows.length) return;
+    box.classList.remove('loading');
+    if (!rows.length) { box.hidden = true; return; }
     fill(box, UI.cardHead('calendar', '생산계획', '#/plan'),
       rows.map((r) => h('div', { class: 'hp-row' }, h('span', { class: 'hp-day' }, h('strong', null, r.name), ' ' + label(r.date)),
         r.v ? h('span', { class: 'hp-lines' }, Plan.LINES.map((l, i) => h('span', null, l.label, h('strong', null, String(r.v[i])))),
@@ -69,10 +70,11 @@ const HomePlan = (() => {
     tile(empNo) {
       const now = new Date();
       const today = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
-      const box = h('div', { class: 'tile span4 t-plan', hidden: true });
+      /* 늦게 나타나 아래 칸을 밀어내지 않도록, 받는 동안 같은 높이의 빈 칸을 먼저 보여 준다(없으면 접는다). */
+      const box = h('div', { class: 'tile span4 t-plan loading' });
       const key = empNo + today;
       if (memo && memo.key === key && Date.now() - memo.at < 300000) draw(box, memo.rows);
-      else read(today).then((rows) => { memo = { key, at: Date.now(), rows }; draw(box, rows); }, () => { /* 못 받으면 홈은 그대로 두고 이 칸만 숨긴다 */ });
+      else read(today).then((rows) => { memo = { key, at: Date.now(), rows }; draw(box, rows); }, () => { box.hidden = true; /* 못 받으면 홈은 그대로 두고 이 칸만 숨긴다 */ });
       return box;
     }
   };

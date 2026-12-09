@@ -1390,6 +1390,17 @@ body { background-color: #F2F3F5; background-image: repeating-linear-gradient(13
 /* 2026-12-05 홈 생산계획 칸: 오늘과 다음 생산일의 라인별 대수 */
 .home-grid .span4 { grid-column: 1 / -1; }
 .home-grid .t-plan[hidden] { display: none; }
+.t-plan.loading { min-height: 64px; }
+@media (min-width: 834px) {
+  /* 컴퓨터 화면: 제목과 오늘·다음 생산일을 한 줄로 */
+  .home-grid .t-plan:not([hidden]) { display: flex; align-items: center; gap: 8px 28px; padding-top: 14px; padding-bottom: 14px; }
+  .home-grid .t-plan > :first-child { flex: none; margin: 0; }
+  .home-grid .t-plan .hp-row { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; gap: 14px; padding: 0 0 0 28px; border-left: 1px solid #e5e5ea; }
+  .home-grid .t-plan .hp-row + .hp-row { border-top: 0; }
+  .home-grid .t-plan .hp-day { min-width: 0; white-space: nowrap; }
+  .home-grid .t-plan .hp-lines { flex-wrap: nowrap; gap: 4px 14px; }
+}
+@media (max-width: 833px) { .t-plan.loading { min-height: 236px; } }
 .t-plan .hp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 8px 0; }
 .t-plan .hp-row + .hp-row { border-top: 1px solid #e5e5ea; }
 .t-plan .hp-day { min-width: 190px; }
