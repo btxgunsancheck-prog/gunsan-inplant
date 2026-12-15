@@ -251,7 +251,8 @@
     const kind = h('select', { 'aria-label': '발생구분' }, ['이상신고', '비가동'].map((x) => h('option', { value: x }, x)));
     const dept = h('select', { 'aria-label': '담당직' }, KpiData.DEPTS.map((x) => h('option', { value: x }, x)));
     const worker = h('input', { 'aria-label': '작업자', placeholder: '작업자 이름' });
-    const part = h('input', { 'aria-label': '품번/수량', placeholder: '품번 / 수량' });
+    const part = h('input', { 'aria-label': '품번', placeholder: '품번' });
+    const qty = h('input', { 'aria-label': '수량', placeholder: '수량', inputmode: 'numeric' });
     const process = h('input', { 'aria-label': '발생공정', placeholder: '발생공정' });
     const type = h('input', { 'aria-label': '이상유형', placeholder: '이상유형' });
     const no = h('input', { 'aria-label': '이상신고No.', placeholder: '비우면 자동 번호' });
@@ -273,7 +274,7 @@
           ids.push((await Api.call('uploadPhoto', { date: date.value, data: await ImageTool.compress(files[i]) })).fileId);
         }
         result.textContent = '저장하는 중입니다.';
-        const r = await Api.call('abnormalAdd', { date: date.value, kind: kind.value, dept: dept.value, worker: worker.value, part: part.value, process: process.value, type: type.value, no: no.value, issue: issue.value, counter: counter.value, note: note.value, photos: ids });
+        const r = await Api.call('abnormalAdd', { date: date.value, kind: kind.value, dept: dept.value, worker: worker.value, part: [part.value.trim(), qty.value.trim()].filter(Boolean).join(' / '), process: process.value, type: type.value, no: no.value, issue: issue.value, counter: counter.value, note: note.value, photos: ids });
         UI.toast('저장했습니다. (' + r.no + ')');
         reload();
       } catch (e) { result.textContent = e.message; save.disabled = false; }
@@ -292,7 +293,7 @@
     }, () => {});
     return h('div', { class: 'abn-manual' },
       h('div', { class: 'cfg-grid' }, UI.field('발생일', date), UI.field('발생구분', kind), UI.field('담당직', dept), UI.field('작업자', worker),
-        UI.field('품번/수량', part), UI.field('발생공정', process), UI.field('이상유형', type), UI.field('이상신고No.', no)),
+        UI.field('품번', part), UI.field('수량', qty), UI.field('발생공정', process), UI.field('이상유형', type), UI.field('이상신고No.', no)),
       UI.field('문제', issue), UI.field('대책', counter), UI.field('비고', note), UI.field('사진', pics), count,
       h('div', { class: 'row-btns' }, save), result, recent);
   }
