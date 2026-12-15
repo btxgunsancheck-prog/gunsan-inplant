@@ -229,16 +229,34 @@
     const isBest = (it) => it.detail.best === 'Y';
     const bullet = (text) => (text ? h('p', { class: 'pre' }, text) : h('p', { class: 'sub' }, '-'));
 
-    const bestImg = (id) => {
-      const img = h('img', { src: UI.thumbUrl(id, 1000), loading: 'lazy', alt: '첨부 사진' });
+    /* 화면에는 대표 사진 1장만 보이고(나머지는 인쇄에만 나온다), 누르면 전체 사진을 넘겨 보며 확대한다. */
+    const gallery = (ids, start) => {
+      let i = start;
+      const img = h('img', { alt: '확대 사진' });
+      const count = h('span', { class: 'gal-count' });
+      const show = () => { img.src = UI.thumbUrl(ids[i], 1600); count.textContent = (i + 1) + ' / ' + ids.length; };
+      const go = (d) => (e) => { e.stopPropagation(); i = (i + d + ids.length) % ids.length; show(); };
+      const onKey = (e) => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft' && ids.length > 1) go(-1)(e); else if (e.key === 'ArrowRight' && ids.length > 1) go(1)(e); };
+      const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
+      const box = h('div', { class: 'lightbox gallery', role: 'dialog', 'aria-label': '사진 크게 보기', onclick: close }, img,
+        ids.length > 1 ? [h('button', { class: 'gal-nav prev', type: 'button', 'aria-label': '이전 사진', onclick: go(-1) }, '‹'),
+          h('button', { class: 'gal-nav next', type: 'button', 'aria-label': '다음 사진', onclick: go(1) }, '›'), count] : null);
+      document.addEventListener('keydown', onKey);
+      document.body.append(box);
+      show();
+    };
+    const bestImg = (ids, index) => {
+      const id = ids[index];
+      const img = h('img', { src: UI.thumbUrl(id, 1000), loading: 'lazy', alt: '첨부 사진', class: index ? 'extra' : '' });
       let tried = false;
       img.addEventListener('error', () => { if (!tried) { tried = true; setTimeout(() => { img.src = UI.thumbUrl(id, 1000) + '&retry=1'; }, 800); } });
-      img.addEventListener('click', () => UI.lightbox(UI.thumbUrl(id, 1600)));
+      img.addEventListener('click', () => gallery(ids, index));
       return img;
     };
-    /* 제목은 패널 맨 위에 붙이고, 사진은 패널 폭에 맞춰 채운다. */
     const panel = (title, ids) => h('section', { class: 'best-panel' }, h('h4', null, title),
-      ids.length ? h('div', { class: 'best-photos n' + Math.min(ids.length, 3) }, ids.map(bestImg)) : h('p', { class: 'best-nophoto' }, '사진 없음'));
+      ids.length ? h('div', { class: 'best-photos n' + Math.min(ids.length, 3) },
+        ids.map((id, k) => bestImg(ids, k)), ids.length > 1 ? h('span', { class: 'best-more no-print' }, '사진 ' + ids.length + '장') : null)
+        : h('p', { class: 'best-nophoto' }, '사진 없음'));
 
     const reload = () => { list.replaceChildren(UI.skeleton(4)); load(); };
 

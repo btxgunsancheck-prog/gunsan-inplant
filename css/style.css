@@ -1500,3 +1500,16 @@ html { min-height: 100%; background: #F2F3F5; }
 .bi-thumbs { display: flex; gap: 4px; flex-wrap: wrap; min-width: 90px; }
 .bi-thumbs img { width: 56px; height: 44px; object-fit: cover; border-radius: 6px; background: #e8edf7; }
 .check-row { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; }
+
+/* 우수개선현황: 화면에는 대표 사진 1장만, 인쇄에는 전체 사진 */
+@media screen {
+  .best-photos { position: relative; }
+  .best-photos.n2, .best-photos.n3 { grid-template-columns: minmax(0, 1fr); }
+  .best-photos img.extra { display: none; }
+  .best-photos img { aspect-ratio: 4 / 3; object-fit: contain; background: #eef1f8; }
+  .best-more { position: absolute; right: 16px; bottom: 16px; padding: 4px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 12px; pointer-events: none; }
+}
+.lightbox.gallery { display: flex; align-items: center; justify-content: center; }
+.gal-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 64px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.18); color: #fff; font-size: 36px; cursor: pointer; }
+.gal-nav.prev { left: 16px; } .gal-nav.next { right: 16px; }
+.gal-count { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 14px; background: rgba(0, 0, 0, 0.55); padding: 4px 12px; border-radius: 999px; }
