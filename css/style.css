@@ -1363,7 +1363,12 @@ html[data-fs='2'] body:not([data-page='login']) { zoom: 1.3; }
 /* 2026-12-02 영문 문구를 하늘·캐노피 위에서 또렷하게: 연한 파랑 그라데이션 대신 진한 로열 블루 단색(크기·글꼴·기울기·위치는 그대로) */
 .home-banner .hb-slogan { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #155EEF; -webkit-text-fill-color: #155EEF; }
 /* 2026-11-30 페이지 바깥 바탕: #F2F3F5에 넓고 은은한 대각선(왼쪽 위→오른쪽 아래) 줄. 흰 카드는 자기 흰 바탕이라 영향 없음 */
-body { background-color: #F2F3F5; background-image: repeating-linear-gradient(135deg, transparent 0, transparent 130px, rgba(190, 205, 225, 0.12) 130px, rgba(190, 205, 225, 0.12) 190px); }
+body { background-color: #F2F3F5; background-image: repeating-linear-gradient(135deg, transparent 0, transparent 130px, rgba(190, 205, 225, 0.12) 130px, rgba(190, 205, 225, 0.12) 190px); background-attachment: fixed; min-height: 100vh; }
+/* 큰 모니터에서 무늬가 문서 높이에서 끊겨 보이던 문제: 무늬를 화면에 고정해 한 장으로 깐다(2026-12-15). */
+html { min-height: 100%; background: #F2F3F5; }
+/* 외부 열람 홈: 소개 영상까지 3칸(PC), 폭이 좁으면 1칸 */
+@media (min-width: 1000px) { .home-grid.guest-grid.guest-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 833px) { .home-grid.guest-grid.guest-3 { grid-template-columns: minmax(0, 1fr); } }
 @media print { body { background: #fff !important; } }
 /* 2026-11-30 휴대폰 전용 3D 영상(800x480): 창고가 아래쪽에 있으므로 넓은 화면에서 잘릴 때 위쪽을 자른다 */
 .home-banner .scene-video.m { object-position: 50% 100%; }
