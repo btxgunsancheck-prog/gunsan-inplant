@@ -502,7 +502,7 @@ const KpiData = (() => {
       destroyCharts();
       const T = tools(d);
       const x = T.t(dept, metric.keys[0][0]);
-      body.replaceChildren(
+      fill(body,
         h('a', { class: 'back no-print', href: params.team === 'team' ? '#/kpi/team' : '#/kpi/' + params.team }, dept === TEAM ? '팀 전체 현황' : dept),
         h('h1', { class: 'post-h' }, metric.code + ' ' + metric.name),
         h('p', { class: 'sub' }, dept + (x && x.desc ? ' · ' + x.desc : '')),
