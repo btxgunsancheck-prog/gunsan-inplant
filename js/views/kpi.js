@@ -2,12 +2,14 @@
 (() => {
   /* 이름표(확인 대기 등 모든 화면에서 쓴다). 팔레트(Q3)는 별도 QR 화면으로 옮길 예정이라 작성 탭에서 뺐다. */
   const CODES = [
-    ['S1', '사고발생'], ['S2', '위험요소 적출'], ['Q2', '납입이상 적출'], ['CP', '개선 제안'], ['C1', '개선사항(관리자용)'], ['Q3', '팔레트 개선/보수']
+    ['S1', '사고발생'], ['D1', '이상발생'], ['S2', '위험요소 적출'], ['Q2', '납입이상 적출'], ['CP', '개선 제안'], ['C1', '개선사항(관리자용)'], ['Q3', '팔레트 개선/보수']
   ];
   const nameOf = (code) => (CODES.find((c) => c[0] === code) || [code, code])[1];
   /* 실적 작성 탭(2026-11-17): 사고발생은 관리자 직급만, 개선사항은 실적 업로드(관제)로, 팔레트는 팔레트 실적 메뉴로 옮겼다. 서버도 같은 기준으로 막는다. */
   const canS1 = () => UI.isManager() || UI.has('KPI_MANAGER');
-  const writeCodes = () => CODES.filter(([c]) => c !== 'Q3' && c !== 'C1' && (c !== 'S1' || canS1()));
+  /* 이상발생(D1)은 이상발생 업로드 권한자(관제)·관리자가 휴대폰 사진과 함께 1건씩 직접 입력한다(2026-12-15). */
+  const canD1 = () => UI.hasAny(['UPLOAD_ABNORMAL', 'ADMIN']);
+  const writeCodes = () => CODES.filter(([c]) => c !== 'Q3' && c !== 'C1' && (c !== 'S1' || canS1()) && (c !== 'D1' || canD1()));
   const DEPTS = ['물류1직', '물류2직', '물류3직', '물류4직'];
   const opt = (code, key) => ((App.home.options || {})[code] || {})[key] || [];
   const LABELS = {
@@ -68,6 +70,11 @@
       counterPicker = PhotoPicker(3, '대책 사진', counterPre);
       const val = (n) => values[n] || '';
       const today = App.home.today;
+      if (code === 'D1') {
+        form.onsubmit = (e) => e.preventDefault();
+        fill(form, window.AbnormalManual(today, () => { App.refreshInit(); draw(); }));
+        return;
+      }
       const submit = h('button', { class: 'btn wide', type: 'submit' }, '저장');
       const progress = h('div');
       const head = [

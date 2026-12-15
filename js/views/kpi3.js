@@ -245,6 +245,61 @@
   }
   const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp' };
 
+  /* 직접 입력: 휴대폰으로 사진을 찍거나 고르고 내용을 적어 1건씩 올린다(KPI 실적 작성과 같은 방식). 파일 업로드와 따로 쓸 수 있다. */
+  function abnormalManual(today, reload) {
+    const date = h('input', { type: 'date', value: today, max: today, 'aria-label': '발생일' });
+    const kind = h('select', { 'aria-label': '발생구분' }, ['이상신고', '비가동'].map((x) => h('option', { value: x }, x)));
+    const dept = h('select', { 'aria-label': '담당직' }, KpiData.DEPTS.map((x) => h('option', { value: x }, x)));
+    const worker = h('input', { 'aria-label': '작업자', placeholder: '작업자 이름' });
+    const part = h('input', { 'aria-label': '품번/수량', placeholder: '품번 / 수량' });
+    const process = h('input', { 'aria-label': '발생공정', placeholder: '발생공정' });
+    const type = h('input', { 'aria-label': '이상유형', placeholder: '이상유형' });
+    const no = h('input', { 'aria-label': '이상신고No.', placeholder: '비우면 자동 번호' });
+    const issue = h('textarea', { rows: 3, 'aria-label': '문제', placeholder: 'ISSUE (문제)' });
+    const counter = h('textarea', { rows: 3, 'aria-label': '대책', placeholder: 'COUNTERMEASURE (대책)' });
+    const note = h('input', { 'aria-label': '비고' });
+    const pics = h('input', { type: 'file', accept: 'image/*', multiple: true, 'aria-label': '사진' });
+    const count = h('p', { class: 'hint' }, '사진은 최대 5장입니다. 휴대폰에서는 카메라로 바로 찍거나 앨범에서 고를 수 있습니다.');
+    pics.onchange = () => { count.textContent = pics.files.length ? '사진 ' + Math.min(5, pics.files.length) + '장을 올립니다.' + (pics.files.length > 5 ? ' (5장까지만)' : '') : '사진은 최대 5장입니다.'; };
+    const result = h('p', { class: 'sub' });
+    const save = h('button', { class: 'btn', type: 'button', onclick: async () => {
+      if (!issue.value.trim()) { result.textContent = '문제 내용을 입력해 주세요.'; return; }
+      save.disabled = true;
+      try {
+        const ids = [];
+        const files = [...pics.files].slice(0, 5);
+        for (let i = 0; i < files.length; i++) {
+          result.textContent = '사진을 올리는 중입니다. (' + (i + 1) + '/' + files.length + ')';
+          ids.push((await Api.call('uploadPhoto', { date: date.value, data: await ImageTool.compress(files[i]) })).fileId);
+        }
+        result.textContent = '저장하는 중입니다.';
+        const r = await Api.call('abnormalAdd', { date: date.value, kind: kind.value, dept: dept.value, worker: worker.value, part: part.value, process: process.value, type: type.value, no: no.value, issue: issue.value, counter: counter.value, note: note.value, photos: ids });
+        UI.toast('저장했습니다. (' + r.no + ')');
+        reload();
+      } catch (e) { result.textContent = e.message; save.disabled = false; }
+    } }, '저장');
+    const recent = h('div');
+    Api.call('abnormalList', { ym: today.slice(0, 7) }).then((d) => {
+      const mine = d.items.filter((x) => x.manual);
+      if (!mine.length) return;
+      recent.replaceChildren(h('h3', { class: 'block-h' }, '이번 달 직접 입력한 건'), ...mine.map((x) => h('article', { class: 'item' },
+        h('p', { class: 'sub' }, x.date + ' · ' + x.dept + ' · ' + x.kind + ' · ' + x.no + (x.photos.length ? ' · 사진 ' + x.photos.length + '장' : '')),
+        h('p', { class: 'pre' }, x.issue),
+        h('button', { class: 'btn ghost', type: 'button', onclick: async () => {
+          if (!confirm('이 건을 지울까요?')) return;
+          try { await Api.call('abnormalDelete', { id: x.id, year: today.slice(0, 4) }); UI.toast('지웠습니다.'); reload(); } catch (e) { UI.toast(e.message, true); }
+        } }, '삭제'))));
+    }, () => {});
+    return h('div', { class: 'abn-manual' },
+      h('div', { class: 'cfg-grid' }, UI.field('발생일', date), UI.field('발생구분', kind), UI.field('담당직', dept), UI.field('작업자', worker),
+        UI.field('품번/수량', part), UI.field('발생공정', process), UI.field('이상유형', type), UI.field('이상신고No.', no)),
+      UI.field('문제', issue), UI.field('대책', counter), UI.field('비고', note), UI.field('사진', pics), count,
+      h('div', { class: 'row-btns' }, save), result, recent);
+  }
+
+  /* 실적 작성 메뉴(kpi.js)의 '이상발생' 탭에서 쓴다. */
+  window.AbnormalManual = abnormalManual;
+
   /* 이상발생: 기간을 고르지 않는다. 파일 전체에서 올해 자료를 읽어, 마감한 달과 이미 올라간 날짜는 빼고 나머지를 월별로 올린다.
      올릴 날짜 = 그 달의 생산일(생산계획 또는 지정 휴무 기준)과 파일에 건이 있는 날. 이상이 없는 날은 0건으로 처리한다. */
   function abnormalTab(host, info, reload) {
