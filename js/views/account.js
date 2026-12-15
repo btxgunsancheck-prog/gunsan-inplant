@@ -189,12 +189,14 @@ Router.add('/account/push', (params, app, alive) => {
       const btn = h('button', { class: 'btn' + (sayOn ? ' ghost' : ''), type: 'button', onclick: async () => {
         msg.textContent = '';
         btn.disabled = true;
+        btn.textContent = sayOn ? '끄는 중…' : '켜는 중…';
         try {
           if (sayOn) { await Push.disable(); UI.toast('알림을 껐습니다. (이 기기)'); } else { await Push.enable(); UI.toast('알림을 켰습니다.'); }
         } catch (e) { msg.textContent = e.message; }
         btn.disabled = false;
         draw();
       } }, sayOn ? '이 기기 알림 끄기' : '알림 켜기');
+      if (!sayOn && Push.isSamsung()) parts.push(h('p', { class: 'work-note' }, '삼성 인터넷에서는 알림이 켜지지 않을 수 있습니다. ' + Push.HELP));
       parts.push(btn);
       if (sayOn) parts.push(h('button', { class: 'btn ghost', type: 'button', onclick: async () => {
         msg.textContent = '';
