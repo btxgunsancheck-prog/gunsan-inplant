@@ -132,7 +132,7 @@ Router.add('/', (params, app) => {
     /* 외부 열람: 마감월 팀 전체 KPI와 우수개선현황 바로가기만 보여 준다. */
     const gk = kpi['팀'] || { G: 0, Y: 0, R: 0 };
     const gt = gk.G + gk.Y + gk.R;
-    app.replaceChildren(top, h('section', { class: 'home-grid guest-grid' },
+    app.replaceChildren(top, h('section', { class: 'home-grid guest-grid' + (home.other ? '' : ' guest-3') },
       h('div', { class: 'tile t-kpi' }, UI.cardHead('chart', home.kpiMonth ? '마감월(' + Number(home.kpiMonth.slice(5, 7)) + '월) KPI' : '마감월 KPI', '#/kpi/team'),
         gt ? h('p', { class: 'big-rate' }, h('strong', null, UI.num(UI.pct(gk.G, gt), '%')), h('span', { class: 'sub' }, '팀 전체 달성 비율'))
           : UI.empty(home.kpiMonth ? '표시할 KPI가 없습니다.' : '마감이 끝난 달이 없습니다.', 'data', true)),
@@ -141,10 +141,10 @@ Router.add('/', (params, app) => {
         h('p', { class: 'sub' }, '개선 활동 중 우수 사례로 선정된 건을 확인할 수 있습니다.')),
       home.other ? h('div', { class: 'tile' }, UI.cardHead('calendar', '생산계획', '#/plan'), h('p', { class: 'sub' }, '월별 생산계획 달력을 볼 수 있습니다.')) : null,
       home.other ? h('div', { class: 'tile' }, UI.cardHead('folder', '자료실', '#/library'), h('p', { class: 'sub' }, '회사 규정·지침과 양식을 내려받을 수 있습니다.')) : null,
-      home.other ? h('div', { class: 'tile team-tile team-video' }, UI.cardHead('play', '우리 팀 소개 영상'),
+      h('div', { class: 'tile team-tile team-video' }, UI.cardHead('play', '우리 팀 소개 영상'),
         h('button', { class: 'tv-thumb', type: 'button', 'aria-label': '우리 팀 소개 영상 재생', onclick: () => UI.videoModal(Home3D.introSrc(), 'assets/video/team-intro-poster.jpg?v=20261122', '우리 팀 소개 영상') },
           h('img', { src: 'assets/video/team-intro-poster.jpg?v=20261122', alt: '', loading: 'lazy', decoding: 'async' }),
-          h('span', { class: 'tv-play' }, UI.icon('play')))) : null));
+          h('span', { class: 'tv-play' }, UI.icon('play'))))));
     return;
   }
   /* 알림을 아직 켜지 않은 직원에게 켜라고 안내한다(이미 켠 기기는 조용히 다시 등록). */
