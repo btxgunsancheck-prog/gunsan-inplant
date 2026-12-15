@@ -169,19 +169,15 @@
         : h('p', { class: 'hint' }, m + '월 생산계획이 아직 없습니다.' + (info.canHoliday ? ' 날짜를 누르면 휴무일로 지정하거나 해제합니다.' : '')));
   }
 
+  /* 이상발생: 기간을 고르지 않는다. 파일 전체에서 올해 자료를 읽어, 마감한 달과 이미 올라간 날짜는 빼고 나머지를 월별로 올린다.
+     올릴 날짜 = 그 달의 생산일(생산계획 또는 지정 휴무 기준)과 파일에 건이 있는 날. 이상이 없는 날은 0건으로 처리한다. */
   function abnormalTab(host, info, reload) {
-    const today = info.today;
-    const mode = UI.select('mode', ['하루 업로드', '기간 업로드'], '하루 업로드');
-    const from = h('input', { type: 'date', value: today, max: today, 'aria-label': '시작일' });
-    const to = h('input', { type: 'date', value: today, max: today, 'aria-label': '종료일', hidden: true });
     const file = h('input', { type: 'file', accept: '.xlsx,.xls,.xlsb,.csv' });
     const sheetSel = h('select', { 'aria-label': '시트 선택', hidden: true });
     const preview = h('div');
     let workbook = null;
     const c = info.config;
-    mode.onchange = () => { to.hidden = mode.value !== '기간 업로드'; if (workbook) build(); };
-    from.onchange = () => { if (workbook) build(); };
-    to.onchange = () => { if (workbook) build(); };
+    const year = info.today.slice(0, 4);
     sheetSel.onchange = () => build();
 
     file.onchange = async () => {
@@ -192,40 +188,58 @@
         await loadSheet();
         workbook = window.XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
         sheetSel.replaceChildren(...workbook.SheetNames.map((n) => h('option', { value: n }, n)));
+        const pick = workbook.SheetNames.find((n) => n.includes(year));
+        if (pick) sheetSel.value = pick;
         sheetSel.hidden = false;
         build();
       } catch (e) { preview.replaceChildren(h('p', { class: 'form-error' }, '파일을 읽지 못했습니다. 엑셀 파일인지 확인해 주세요.')); }
     };
 
-    function targetDates() {
+    const dayList = (ym, cutoff) => {
+      const last = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0).getDate();
       const out = [];
-      const end = mode.value === '기간 업로드' ? to.value : from.value;
-      for (let d = new Date(from.value + 'T00:00:00'); d <= new Date(end + 'T00:00:00'); d.setDate(d.getDate() + 1)) {
-        out.push(d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()));
-      }
+      for (let d = 1; d <= last; d++) { const iso = ym + '-' + pad(d); if (iso <= cutoff) out.push(iso); }
       return out;
-    }
+    };
 
     async function build() {
-      const dates = targetDates();
-      if (!dates.length || dates.length > 31) { preview.replaceChildren(h('p', { class: 'form-error' }, '기간은 1일 이상 31일 이하로 선택해 주세요.')); return; }
       const X = window.XLSX;
       const grid = X.utils.sheet_to_json(workbook.Sheets[sheetSel.value], { header: 1, raw: true, defval: '' });
       const col = (k) => (c[k] ? X.utils.decode_col(c[k]) : -1);
       const cell = (r, k) => { const i = col(k); return i < 0 ? '' : String(r[i] === undefined ? '' : r[i]).trim(); };
-      const set = new Set(dates);
-      const rows = grid.slice(c.headerRow).map((r) => ({ date: toDate(r[col('date')]), no: cell(r, 'no'), kind: cell(r, 'kind'), dept: cell(r, 'dept'), part: cell(r, 'part'), process: cell(r, 'process'), type: cell(r, 'type'), issue: cell(r, 'issue'), counter: cell(r, 'counter'), note: cell(r, 'note'), worker: cell(r, 'worker') }))
-        .filter((r) => r.date && r.kind && set.has(r.date));
-      const byDate = {};
-      rows.forEach((r) => { const x = (byDate[r.date] = byDate[r.date] || { total: 0, depts: {} }); x.total++; x.depts[r.dept] = (x.depts[r.dept] || 0) + 1; });
-      let existing = [];
-      try { existing = (await Api.call('uploadExisting', { dates })).existing; } catch (e) { /* 저장 때 서버에서 다시 확인한다 */ }
-      const over = h('input', { type: 'checkbox' });
+      const all = grid.slice(c.headerRow).map((r) => ({ date: toDate(r[col('date')]), no: cell(r, 'no'), kind: cell(r, 'kind'), dept: cell(r, 'dept'), part: cell(r, 'part'), process: cell(r, 'process'), type: cell(r, 'type'), issue: cell(r, 'issue'), counter: cell(r, 'counter'), note: cell(r, 'note'), worker: cell(r, 'worker') }))
+        .filter((r) => r.date && r.kind && r.date.slice(0, 4) === year && r.date <= info.today);
+      if (!all.length) { preview.replaceChildren(h('p', { class: 'form-error' }, '올해(' + year + '년) 이상발생 자료가 없습니다. 시트를 확인해 주세요.')); return; }
+      const lastDate = all.reduce((m, r) => (r.date > m ? r.date : m), '');
+      const firstYm = all.reduce((m, r) => (r.date < m ? r.date : m), '9999').slice(0, 7);
+      const infos = {};
+      for (let m = Number(firstYm.slice(5)); m <= Number(info.today.slice(5, 7)); m++) {
+        const ym = year + '-' + pad(m);
+        try { infos[ym] = await Api.call('uploadInfo', { ym }); } catch (e) { preview.replaceChildren(h('p', { class: 'form-error' }, e.message)); return; }
+      }
+      const toToday = h('input', { type: 'checkbox' });
       const result = h('p', { class: 'sub' });
+      const box = h('div');
+      const plan = () => {
+        const cutoff = toToday.checked ? info.today : lastDate;
+        return Object.keys(infos).sort().filter((ym) => ym <= cutoff.slice(0, 7)).map((ym) => {
+          const mi = infos[ym];
+          const shut = (mi.closed || info.closed || []).includes(ym);
+          const done = new Set(mi.days), plans = new Set(mi.planDays || []), hol = new Set(mi.holidays || []);
+          const off = (d) => (Array.isArray(mi.planDays) ? !plans.has(d) : hol.has(d));
+          const inMonth = all.filter((r) => r.date.slice(0, 7) === ym);
+          const hasRow = new Set(inMonth.map((r) => r.date));
+          const dates = shut ? [] : dayList(ym, cutoff).filter((d) => !done.has(d) && (hasRow.has(d) || !off(d)));
+          const set = new Set(dates);
+          return { ym, shut, dates, rows: inMonth.filter((r) => set.has(r.date)), skipRows: inMonth.filter((r) => !set.has(r.date)).length };
+        });
+      };
       const apply = h('button', { class: 'btn', type: 'button', onclick: async () => {
-        if (existing.length && !over.checked) { result.textContent = '덮어쓰기에 체크해 주세요.'; return; }
+        const todo = plan().filter((x) => x.dates.length);
+        if (!todo.length) { result.textContent = '올릴 내용이 없습니다.'; return; }
         apply.disabled = true;
         result.textContent = '반영하는 중입니다.';
+        let okMonths = 0;
         try {
           let fileId = '';
           const f = file.files[0];
@@ -233,23 +247,32 @@
             const bytes = new Uint8Array(await f.arrayBuffer());
             let bin = '';
             for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
-            fileId = (await Api.call('uploadOriginal', { name: f.name, date: dates[0], data: btoa(bin) })).fileId;
+            fileId = (await Api.call('uploadOriginal', { name: f.name, date: todo[0].dates[0], data: btoa(bin) })).fileId;
           } else UI.toast('10MB를 넘어 원본 파일은 저장하지 않았습니다.');
-          const r = await Api.call('uploadSave', { dates, rows, fileId, overwrite: over.checked });
-          UI.toast('완료: ' + r.dates + '일, ' + r.rows + '행을 반영했습니다.');
+          let nd = 0, nr = 0;
+          for (const x of todo) {
+            const r = await Api.call('uploadSave', { dates: x.dates, rows: x.rows, fileId, overwrite: false });
+            okMonths++; nd += r.dates; nr += r.rows;
+          }
+          UI.toast('완료: ' + okMonths + '개월, ' + nd + '일, ' + nr + '건을 반영했습니다.');
           reload();
-        } catch (e) { result.textContent = e.message; apply.disabled = false; }
+        } catch (e) { result.textContent = (okMonths ? okMonths + '개월은 반영했고, 그 뒤에서 멈췄습니다. ' : '') + e.message; apply.disabled = false; }
       } }, '반영');
-      fill(preview,
-        h('div', { class: 'table-wrap' }, h('table', { class: 'data' },
-          h('thead', null, h('tr', null, ['날짜', '건수', '물류1직', '물류2직', '물류3직', '물류4직', '기타', '상태'].map((x) => h('th', null, x)))),
-          h('tbody', null, dates.filter((d) => byDate[d] || existing.includes(d)).map((d) => {
-            const x = byDate[d] || { total: 0, depts: {} };
-            const etc = Object.keys(x.depts).filter((k) => !KpiData.DEPTS.includes(k)).reduce((s, k) => s + x.depts[k], 0);
-            return h('tr', null, h('td', null, d), h('td', { class: 'num' }, x.total), KpiData.DEPTS.map((k) => h('td', { class: 'num' }, x.depts[k] || 0)), h('td', { class: 'num' }, etc), h('td', null, existing.includes(d) ? '덮어쓰기' : '신규'));
-          })))),
-        h('p', { class: 'sub' }, '총 ' + rows.length + '건. 이상발생이 없는 날은 0건으로 처리됩니다.'),
-        existing.length > 0 && h('label', { class: 'check' }, over, h('span', null, '이미 올라간 ' + existing.length + '일을 덮어씁니다')),
+      const paint = () => {
+        const list = plan();
+        const total = list.reduce((s, x) => s + x.rows.length, 0), days = list.reduce((s, x) => s + x.dates.length, 0);
+        apply.disabled = !days;
+        fill(box,
+          h('div', { class: 'table-wrap' }, h('table', { class: 'data' },
+            h('thead', null, h('tr', null, ['월', '올릴 날짜', '올릴 건수', '제외한 건수', '상태'].map((x) => h('th', null, x)))),
+            h('tbody', null, list.map((x) => h('tr', null, h('td', null, x.ym), h('td', { class: 'num' }, x.dates.length), h('td', { class: 'num' }, x.rows.length), h('td', { class: 'num' }, x.skipRows),
+              h('td', null, x.shut ? '마감(제외)' : x.dates.length ? '신규' : '올릴 것 없음')))))),
+          h('p', { class: 'sub' }, '총 ' + days + '일, ' + total + '건을 올립니다. 이미 올라간 날짜와 마감한 달은 건너뜁니다.'));
+      };
+      toToday.onchange = paint;
+      paint();
+      fill(preview, box,
+        h('label', { class: 'check' }, toToday, h('span', null, '파일의 마지막 날짜(' + lastDate + ') 이후 오늘까지도 이상 없음(0건)으로 처리합니다')),
         h('div', { class: 'row-btns' }, apply), result);
     }
 
@@ -263,7 +286,6 @@
       } }, '열 위치 저장'));
     fill(host, calendar(info, reload),
       h('h2', { class: 'block-h' }, '파일 올리기'),
-      h('div', { class: 'toolbar wrap-row' }, mode, from, to),
       UI.field('엑셀 파일', file), sheetSel, preview, cfg);
   }
 
