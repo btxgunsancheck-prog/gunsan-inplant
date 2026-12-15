@@ -368,9 +368,47 @@
       };
       toToday.onchange = paint;
       paint();
+      /* 사진만 보충: 이미 올라간(마감한 달 포함) 건에 이상신고No.로 사진을 붙인다. 내용·숫자는 바꾸지 않는다. */
+      const withPics = all.filter((r) => r.no && (pics.get(r.xl) || []).length);
+      const suppResult = h('p', { class: 'sub' });
+      const supp = h('button', { class: 'btn ghost', type: 'button', disabled: !withPics.length, onclick: async () => {
+        supp.disabled = true;
+        suppResult.textContent = '확인하는 중입니다.';
+        try {
+          const need = new Set((await Api.call('abnormalPhotoNeed', { year, nos: withPics.map((r) => r.no) })).need);
+          const todo = withPics.filter((r) => need.has(r.no));
+          if (!todo.length) { suppResult.textContent = '사진을 붙일 건이 없습니다. (이미 사진이 있거나 사이트에 없는 건입니다)'; supp.disabled = false; return; }
+          const total = todo.reduce((n, r) => n + Math.min(5, pics.get(r.xl).length), 0);
+          let np = 0, done = 0, miss = 0, batch = [];
+          const flush = async () => {
+            if (!batch.length) return;
+            const r = await Api.call('abnormalPhotoAttach', { year, items: batch });
+            done += r.attached; miss += r.missing.length; batch = [];
+          };
+          for (const row of todo) {
+            const ids = [];
+            for (const pic of pics.get(row.xl).slice(0, 5)) {
+              suppResult.textContent = '사진을 올리는 중입니다. (' + (np + 1) + '/' + total + ')';
+              try {
+                const data = await ImageTool.compress(new File([pic.bytes], 'p.' + pic.ext, { type: MIME[pic.ext] || 'image/png' }));
+                ids.push((await Api.call('uploadPhoto', { date: row.date, data })).fileId);
+              } catch (err) { /* 읽을 수 없는 그림은 건너뛴다 */ }
+              np++;
+            }
+            if (ids.length) batch.push({ no: row.no, photos: ids });
+            if (batch.length >= 20) await flush();
+          }
+          await flush();
+          suppResult.textContent = '완료: ' + done + '건에 사진을 붙였습니다.' + (miss ? ' (사이트에 없는 ' + miss + '건은 건너뜀)' : '');
+          UI.toast(suppResult.textContent);
+        } catch (e) { suppResult.textContent = e.message; }
+        supp.disabled = false;
+      } }, '사진만 보충 (사진 ' + withPics.length + '건)');
       fill(preview, box,
         h('label', { class: 'check' }, toToday, h('span', null, '파일의 마지막 날짜(' + lastDate + ') 이후 오늘까지도 이상 없음(0건)으로 처리합니다')),
-        h('div', { class: 'row-btns' }, apply), result);
+        h('div', { class: 'row-btns' }, apply), result,
+        h('p', { class: 'hint' }, '이미 올라간 건(마감한 달 포함)에 사진이 없으면, 아래 버튼으로 사진만 붙일 수 있습니다. 내용과 숫자는 바뀌지 않습니다.'),
+        h('div', { class: 'row-btns' }, supp), suppResult);
     }
 
     const cfgInputs = {};
