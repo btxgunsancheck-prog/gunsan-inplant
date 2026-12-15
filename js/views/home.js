@@ -98,7 +98,8 @@ Router.add('/', (params, app) => {
       h('a', { href: base + n.id }, n.read === false && h('span', { class: 'chip new mini' }, '새 글'), n.pinned && h('span', { class: 'chip bad mini' }, '중요'), n.title), h('span', { class: 'sub' }, UI.dateOnly(n.created).slice(5)))))
     : UI.empty(empty, 'board', true));
   const tasks = [];
-  const task = (href, label, value, hot) => h('a', { class: 'task', href }, h('span', null, label), h('strong', { class: hot ? 'hot' : '' }, value));
+  /* 남은 일만 보여 준다: 완료·0건은 만들지 않는다(2026-12-15). */
+  const task = (href, label, value, hot) => (hot ? h('a', { class: 'task', href }, h('span', null, label), h('strong', { class: 'hot' }, value)) : null);
   if (home.kpiMissing && UI.has('ADMIN')) tasks.push(task('#/admin/data', home.kpiMissing + '년 KPI 파일 만들기', '필요', true));
   if (u.perms.some((p) => p.startsWith('KPI_CHECK:'))) tasks.push(task('#/kpi/pending', 'KPI 확인 대기', (home.pending || 0) + '건', home.pending > 0));
   if (UI.has('UPLOAD_ABNORMAL')) tasks.push(task('#/kpi/upload', '오늘 이상발생 업로드', home.abnormalToday ? '완료' : '미업로드', !home.abnormalToday));
@@ -165,7 +166,7 @@ Router.add('/', (params, app) => {
           depts.length > 1 ? h('div', { class: 'rate-list' }, depts.map((d) => rateBar(d, '#/kpi/' + d.charAt(2), kpi[d]))) : null
         ] : UI.empty(home.kpiMonth ? '표시할 KPI가 없습니다.' : '마감이 끝난 달이 없습니다.', 'data', true)),
       h('div', { class: 'tile t-notice' }, UI.cardHead('megaphone', '최신 공지', '#/board/notice'), list(home.notices, '#/board/notice/', '등록된 공지가 없습니다.')),
-      h('div', { class: 'tile t-todo' }, UI.cardHead('todo', '내 할 일'), tasks.length ? h('div', { class: 'task-list' }, tasks) : UI.empty('지금 처리할 일이 없습니다.', 'done', true)),
+      h('div', { class: 'tile t-todo' }, UI.cardHead('todo', '내 할 일'), tasks.some(Boolean) ? h('div', { class: 'task-list' }, tasks.filter(Boolean)) : UI.empty('지금 처리할 일이 없습니다.', 'done', true)),
       h('div', { class: 'tile t-work' }, UI.cardHead('board', '업무 게시판', '#/board/work'), list(home.works, '#/board/work/', '등록된 글이 없습니다.')),
       h('div', { class: 'tile span3 t-quick' }, UI.cardHead('list', '주요 업무 바로가기'), h('div', { class: 'quick-grid' }, quick)),
       h('div', { class: 'tile team-tile team-video' }, UI.cardHead('play', '우리 팀 소개 영상'),
