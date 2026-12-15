@@ -1490,3 +1490,13 @@ html { min-height: 100%; background: #F2F3F5; }
 /* 이상발생 직접 입력: 발생일이 잘리지 않게 칸을 넓힌다 */
 .abn-manual .cfg-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 .abn-manual input[type=date] { font-size: 15px; min-width: 0; width: 100%; padding-left: 10px; padding-right: 8px; }
+
+/* 우수개선 일괄 올리기(실적 업로드 > 개선사항) */
+.best-import { margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--line); }
+.bi-table td { vertical-align: top; }
+.bi-table .bi-issue { min-width: 200px; max-width: 320px; white-space: normal; }
+.bi-period { font-size: 12px; color: var(--text-sub); margin-bottom: 4px; white-space: nowrap; }
+.bi-table input[type=date] { min-width: 140px; }
+.bi-thumbs { display: flex; gap: 4px; flex-wrap: wrap; min-width: 90px; }
+.bi-thumbs img { width: 56px; height: 44px; object-fit: cover; border-radius: 6px; background: #e8edf7; }
+.check-row { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; }

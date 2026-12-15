@@ -244,6 +244,7 @@
     return out;
   }
   const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp' };
+  window.XlsTools = { loadSheet, unzipAll };   /* 우수개선 일괄 올리기(best-import.js)에서 같이 쓴다 */
 
   /* 직접 입력: 휴대폰으로 사진을 찍거나 고르고 내용을 적어 1건씩 올린다(KPI 실적 작성과 같은 방식). 파일 업로드와 따로 쓸 수 있다. */
   function abnormalManual(today, reload) {
@@ -608,7 +609,8 @@
         else if (tab === 'best') {
           bestForm = bestForm || window.KpiBestForm();
           fill(content, h('h2', { class: 'block-h' }, '개선사항 등록'),
-            h('p', { class: 'sub' }, '사내물류팀 단위로 저장되어 팀 전체 현황(C1 개선사항)에 바로 반영됩니다. 과장·팀장이 검토해 우수개선현황에 올립니다.'), bestForm);
+            h('p', { class: 'sub' }, '사내물류팀 단위로 저장되어 팀 전체 현황(C1 개선사항)에 바로 반영됩니다. 과장·팀장이 검토해 우수개선현황에 올립니다.'), bestForm,
+            UI.hasAny(['BEST_REVIEW', 'ADMIN']) && window.BestImport ? window.BestImport() : null);
         } else if (!Object.keys(names).length) content.append(h('p', { class: 'sub center' }, '업로드 이력만 볼 수 있습니다.'));
       }, (e) => { if (alive()) body.replaceChildren(UI.error(e.message, load)); });
     };

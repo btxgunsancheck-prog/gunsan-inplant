@@ -42,7 +42,7 @@ const Api = (() => {
 
   /* 응답을 기다리는 시간(밀리초). 큰 파일과 오래 걸리는 계산은 서버 한도(6분)에 가깝게 기다린다. */
   const WAIT = 60000, PHOTO_WAIT = 120000, LONG_WAIT = 330000;
-  const PHOTO = /^(photoUpload|uploadPhoto|photoDraft|photoAttach|licensePhotoAdd|kpiPhoto|suggestPhoto|licensePhoto)$/;
+  const PHOTO = /^(photoUpload|uploadPhoto|photoDraft|photoAttach|bestPhoto|licensePhotoAdd|kpiPhoto|suggestPhoto|licensePhoto)$/;
   const LONG = /^(libraryUpload|libraryFile|planFile|uploadOriginal|uploadFile|uploadSave|uploadInventory|historyImport|importUsers|qrImport|licenseImport|mhImport|mhMonthImport|mhContractImport|kpiNewYear|kpiReopen|targetSave)$/;
   const waitFor = (action) => (LONG.test(action) ? LONG_WAIT : PHOTO.test(action) ? PHOTO_WAIT : WAIT);
 
