@@ -237,7 +237,9 @@
             for (const side of ['before', 'after']) {
               for (const p of c[side]) {
                 progress.textContent = '사진 올리는 중 ' + (++done) + ' / ' + total;
-                const data = await ImageTool.compress(new File([p.bytes], 'p.' + p.ext, { type: MIME[p.ext] }));
+                const pf = new File([p.bytes], 'p.' + p.ext, { type: MIME[p.ext] });
+                pf.cropRatio = 4 / 3;
+                const data = await ImageTool.compress(pf);
                 ids[side].push((await Api.call('bestPhoto', { year, data })).fileId);
               }
             }

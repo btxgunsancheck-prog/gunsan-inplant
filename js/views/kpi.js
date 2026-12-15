@@ -146,8 +146,8 @@
       const pre = PhotoPreload(() => Api.call('photoDraft', { code: 'C1', date: form.elements.date ? form.elements.date.value : '' }).then((r) => r.ticket));
       const issuePre = pre.kind('issue');
       const counterPre = pre.kind('counter');
-      const issuePicker = PhotoPicker(3, '개선 전 사진', issuePre);
-      const counterPicker = PhotoPicker(3, '개선 후 사진', counterPre);
+      const issuePicker = PhotoPicker(3, '개선 전 사진', issuePre, { ratio: 4 / 3 });
+      const counterPicker = PhotoPicker(3, '개선 후 사진', counterPre, { ratio: 4 / 3 });
       const val = (n) => values[n] || '';
       const submit = h('button', { class: 'btn wide', type: 'submit' }, '등록');
       const progress = h('div');
@@ -263,8 +263,8 @@
     function editCard(it) {
       const d = it.detail;
       const f = (name, label, tag, rows) => UI.field(label, h(tag || 'input', Object.assign({ name, value: d[name] || '' }, rows ? { rows } : {})));
-      const before = PhotoPicker(Math.max(0, 3 - it.issueCount), '개선 전 사진 추가');
-      const after = PhotoPicker(Math.max(0, 3 - it.counterCount), '개선 후 사진 추가');
+      const before = PhotoPicker(Math.max(0, 3 - it.issueCount), '개선 전 사진 추가', null, { ratio: 4 / 3 });
+      const after = PhotoPicker(Math.max(0, 3 - it.counterCount), '개선 후 사진 추가', null, { ratio: 4 / 3 });
       const form = h('form', { class: 'best-edit' });
       const btn = h('button', { class: 'btn', type: 'submit' }, '저장');
       const box = h('div');
