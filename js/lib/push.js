@@ -49,13 +49,16 @@ const Push = (() => {
     return m.getToken({ vapidKey: window.FIREBASE_VAPID_KEY, serviceWorkerRegistration: reg });
   }
 
+  /* 마지막으로 서버에 등록한 시각. 같은 기기를 다른 사람이 쓰면 바로 다시 등록하도록 사번별로 둔다. */
+  const syncKey = () => 'push-sync-' + ((App.user && App.user.empNo) || '');
+
   async function enable() {
     const perm = await within(Notification.requestPermission(), '허용 창이 뜨지 않거나 응답이 없습니다.');
     if (perm !== 'granted') throw new Error(perm === 'denied' ? '알림이 차단되어 있습니다. 휴대폰 설정에서 이 앱의 알림을 허용해 주세요.' : '알림을 허용하지 않았습니다.');
     const t = await within(token(), '알림 등록이 30초 넘게 끝나지 않습니다.');
     if (!t) throw new Error('이 기기에서는 알림을 켤 수 없습니다.');
     await Api.call('pushRegister', { token: t, device: device() });
-    try { localStorage.setItem('push-sync', String(Date.now())); } catch (e) { /* 저장 불가는 무시 */ }
+    try { localStorage.setItem(syncKey(), String(Date.now())); } catch (e) { /* 저장 불가는 무시 */ }
     return t;
   }
 
@@ -65,14 +68,14 @@ const Push = (() => {
     if (messaging) await messaging.deleteToken().catch(() => {});
   }
 
-  /* 이미 허용한 기기는 하루 1번 조용히 다시 등록한다(기기 정보가 바뀌었을 때를 대비). */
+  /* 이미 허용한 기기는 1주 1번 조용히 다시 등록한다(기기 정보가 바뀌었을 때를 대비). 매일 하면 아침마다 저장이 몰린다. */
   async function sync() {
     try {
       if (status() !== 'granted') return;
-      const last = Number(localStorage.getItem('push-sync') || 0);
-      if (Date.now() - last < 86400000) return;
+      const last = Number(localStorage.getItem(syncKey()) || 0);
+      if (Date.now() - last < 7 * 86400000) return;
       const t = await token();
-      if (t) { await Api.call('pushRegister', { token: t, device: device() }); localStorage.setItem('push-sync', String(Date.now())); }
+      if (t) { await Api.call('pushRegister', { token: t, device: device() }); localStorage.setItem(syncKey(), String(Date.now())); }
     } catch (e) { /* 실패해도 화면에는 영향이 없다 */ }
   }
 
