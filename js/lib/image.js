@@ -33,11 +33,18 @@ const ImageTool = {
         el.onerror = reject;
         el.src = url;
       });
-      const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+      /* cropRatio(가로/세로)가 있으면 가운데를 그 비율로 잘라, 화면의 사진 틀에 빈칸 없이 맞춘다(우수개선 사진). */
+      const ratio = file.cropRatio || 0;
+      let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+      if (ratio) {
+        if (sw / sh > ratio) { sw = Math.round(sh * ratio); sx = Math.round((img.naturalWidth - sw) / 2); }
+        else { sh = Math.round(sw / ratio); sy = Math.round((img.naturalHeight - sh) / 2); }
+      }
+      const scale = Math.min(1, 1280 / Math.max(sw, sh));
       const canvas = document.createElement('canvas');
-      canvas.width = Math.round(img.naturalWidth * scale);
-      canvas.height = Math.round(img.naturalHeight * scale);
-      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.width = Math.round(sw * scale);
+      canvas.height = Math.round(sh * scale);
+      canvas.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
       return canvas.toDataURL('image/jpeg', 0.75).split(',')[1];
     } finally {
       URL.revokeObjectURL(url);
@@ -66,7 +73,7 @@ ImageTool.square = async function (file, size = 300) {
 
 /* 사진 선택 칸. 고른 사진의 미리보기와 삭제를 맡는다.
    preload를 주면 고르는 즉시 뒤에서 미리 올리고, 사진 위에 진행 상태를 보여 준다. */
-function PhotoPicker(max, label, preload) {
+function PhotoPicker(max, label, preload, opts) {
   const files = [];
   const urls = new Map();
   const row = h('div', { class: 'picker-row' });
@@ -80,6 +87,7 @@ function PhotoPicker(max, label, preload) {
       let f;
       try { f = await ImageTool.toJpegIfHeic(f0); } catch (e) { UI.toast(e.message || '사진을 변환하지 못했습니다.', true); continue; }
       if (files.length >= max) { full = true; break; }
+      if (opts && opts.ratio) f.cropRatio = opts.ratio;
       files.push(f);
       if (preload) preload.add(f, draw);
       draw();
@@ -102,7 +110,7 @@ function PhotoPicker(max, label, preload) {
     );
   }
   draw();
-  return { el: h('div', { class: 'field' }, h('span', { class: 'field-label' }, label + ' (최대 ' + max + '장)'), row, input), files, draw };
+  return { el: h('div', { class: 'field' }, h('span', { class: 'field-label' }, label + ' (최대 ' + max + '장)'), opts && opts.ratio ? h('p', { class: 'hint' }, '사진은 휴대폰을 가로로 돌려 찍어 주세요. 세로 사진은 위아래가 잘려 올라갑니다.') : null, row, input), files, draw };
 }
 
 /* 미리 올리기. getTicket은 표(ticket)를 돌려주는 함수로, 처음 사진을 고를 때 한 번만 부른다.
