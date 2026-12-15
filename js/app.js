@@ -54,9 +54,12 @@ const App = {
     if (!App.authed()) { Router.render(); return; }
     const cached = Store.get('init');
     if (cached) { App.apply(cached); Router.render(); } else { document.getElementById('app').replaceChildren(UI.skeleton(6)); }
-    App.refreshInit().then(() => {
+    /* 받아 둔 값으로 먼저 그렸으므로, 새로 받은 값이 다르면 홈은 다시 그린다. */
+    const shown = (d) => JSON.stringify(['closeTask', 'inventoryThisMonth', 'abnormalToday', 'mhCapaDone', 'awardTodo', 'pending', 'notices', 'works', 'kpiHome', 'kpiMonth'].map((k) => d[k]));
+    App.refreshInit().then((data) => {
       if (!cached) Router.render();
       else if (App.user.mustChange) Router.render();
+      else if ((location.hash === '' || location.hash === '#/') && shown(cached) !== shown(data)) Router.render();
     }).catch((e) => {
       if (e.code !== 'AUTH_EXPIRED' && !cached) document.getElementById('app').replaceChildren(UI.error(e.message, () => location.reload()));
     });
