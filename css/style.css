@@ -1450,3 +1450,13 @@ body { background-color: #F2F3F5; background-image: repeating-linear-gradient(13
   .game-mine > div { flex-direction: row; align-items: baseline; justify-content: space-between; }
   .game-mine strong { font-size: 20px; }
 }
+
+/* 이상발생 내역(원본 엑셀 모양) */
+.abn-panel { margin-top: 16px; }
+.abn-xl { min-width: 1280px; }
+.abn-xl th { white-space: nowrap; background: #1f3a8a; color: #fff; text-align: center; }
+.abn-xl td { vertical-align: top; border: 1px solid var(--line, #e2e5ea); }
+.abn-xl .abn-long { min-width: 220px; }
+.abn-xl .abn-pic { min-width: 150px; }
+.abn-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 4px; }
+.abn-thumbs .thumb { aspect-ratio: 4 / 3; border-radius: 6px; }

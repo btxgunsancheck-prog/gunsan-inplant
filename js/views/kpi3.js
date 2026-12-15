@@ -169,6 +169,82 @@
         : h('p', { class: 'hint' }, m + '월 생산계획이 아직 없습니다.' + (info.canHoliday ? ' 날짜를 누르면 휴무일로 지정하거나 해제합니다.' : '')));
   }
 
+  /* xlsx 안의 그림을 행별로 뽑는다(2026-12-15). 엑셀 파일은 zip이라 브라우저 기본 기능(DecompressionStream)으로 풀고,
+     시트 → 그림 영역(drawing) → 이미지 순서로 따라가 그림이 놓인 시작 행에 붙인다. 결과: Map(엑셀 행 번호(1부터) → [{ bytes, ext }]) */
+  async function unzipAll(buf) {
+    const u = new Uint8Array(buf), dv = new DataView(buf), td = new TextDecoder();
+    let e = u.length - 22;
+    while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('zip이 아닙니다.');
+    const n = dv.getUint16(e + 10, true);
+    let q = dv.getUint32(e + 16, true);
+    const files = {};
+    for (let i = 0; i < n; i++) {
+      if (dv.getUint32(q, true) !== 0x02014b50) break;
+      const nl2 = dv.getUint16(q + 28, true), el = dv.getUint16(q + 30, true), cl = dv.getUint16(q + 32, true);
+      files[td.decode(u.subarray(q + 46, q + 46 + nl2))] = { method: dv.getUint16(q + 10, true), size: dv.getUint32(q + 20, true), off: dv.getUint32(q + 42, true) };
+      q += 46 + nl2 + el + cl;
+    }
+    const get = async (name) => {
+      const f = files[name];
+      if (!f) return null;
+      const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true);
+      const raw = u.subarray(start, start + f.size);
+      if (f.method === 0) return raw;
+      return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    };
+    return { has: (name) => !!files[name], get };
+  }
+
+  async function xlsxPhotos(buf, sheetName) {
+    const out = new Map();
+    const u8 = new Uint8Array(buf, 0, 2);
+    if (u8[0] !== 0x50 || u8[1] !== 0x4b) return out;
+    const z = await unzipAll(buf);
+    if (!z.has('xl/workbook.xml')) return out;
+    const td = new TextDecoder();
+    const xml = async (name) => { const b = await z.get(name); return b ? new DOMParser().parseFromString(td.decode(b), 'application/xml') : null; };
+    const resolve = (base, target) => {
+      if (target.startsWith('/')) return target.slice(1);
+      const parts = base.split('/'); parts.pop();
+      target.split('/').forEach((t) => { if (t === '..') parts.pop(); else if (t !== '.') parts.push(t); });
+      return parts.join('/');
+    };
+    const rels = async (file) => {
+      const dir = file.slice(0, file.lastIndexOf('/') + 1), base = file.slice(file.lastIndexOf('/') + 1);
+      const d = await xml(dir + '_rels/' + base + '.rels');
+      const m = {};
+      if (d) [...d.getElementsByTagName('Relationship')].forEach((r) => { m[r.getAttribute('Id')] = { type: r.getAttribute('Type'), to: resolve(file, r.getAttribute('Target')) }; });
+      return m;
+    };
+    const wb = await xml('xl/workbook.xml');
+    const sh = [...wb.getElementsByTagName('sheet')].find((x) => x.getAttribute('name') === sheetName);
+    if (!sh) return out;
+    const rid = sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || sh.getAttribute('r:id');
+    const wbRels = await rels('xl/workbook.xml');
+    if (!wbRels[rid]) return out;
+    const sheetFile = wbRels[rid].to;
+    const sheetRels = await rels(sheetFile);
+    const dr = Object.values(sheetRels).find((r) => /\/drawing$/.test(r.type));
+    if (!dr) return out;
+    const drawing = await xml(dr.to);
+    const drRels = await rels(dr.to);
+    if (!drawing) return out;
+    for (const a of [...drawing.documentElement.children]) {
+      const from = a.getElementsByTagNameNS('*', 'from')[0], blip = a.getElementsByTagNameNS('*', 'blip')[0];
+      if (!from || !blip) continue;
+      const row = Number(from.getElementsByTagNameNS('*', 'row')[0].textContent) + 1;
+      const rel = drRels[blip.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed') || blip.getAttribute('r:embed')];
+      if (!rel) continue;
+      const bytes = await z.get(rel.to);
+      if (!bytes) continue;
+      if (!out.has(row)) out.set(row, []);
+      out.get(row).push({ bytes, ext: (rel.to.split('.').pop() || 'png').toLowerCase() });
+    }
+    return out;
+  }
+  const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp' };
+
   /* 이상발생: 기간을 고르지 않는다. 파일 전체에서 올해 자료를 읽어, 마감한 달과 이미 올라간 날짜는 빼고 나머지를 월별로 올린다.
      올릴 날짜 = 그 달의 생산일(생산계획 또는 지정 휴무 기준)과 파일에 건이 있는 날. 이상이 없는 날은 0건으로 처리한다. */
   function abnormalTab(host, info, reload) {
@@ -204,10 +280,13 @@
 
     async function build() {
       const X = window.XLSX;
-      const grid = X.utils.sheet_to_json(workbook.Sheets[sheetSel.value], { header: 1, raw: true, defval: '' });
-      const col = (k) => (c[k] ? X.utils.decode_col(c[k]) : -1);
+      const ws = workbook.Sheets[sheetSel.value];
+      const grid = X.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+      const rng = ws['!ref'] ? X.utils.decode_range(ws['!ref']) : { s: { r: 0, c: 0 } };
+      const top = rng.s.r, left = rng.s.c; /* grid[i]의 엑셀 행 번호 = top + i + 1, grid 열 번호 = 엑셀 열 - left */
+      const col = (k) => (c[k] ? X.utils.decode_col(c[k]) - left : -1);
       const cell = (r, k) => { const i = col(k); return i < 0 ? '' : String(r[i] === undefined ? '' : r[i]).trim(); };
-      const all = grid.slice(c.headerRow).map((r) => ({ date: toDate(r[col('date')]), no: cell(r, 'no'), kind: cell(r, 'kind'), dept: cell(r, 'dept'), part: cell(r, 'part'), process: cell(r, 'process'), type: cell(r, 'type'), issue: cell(r, 'issue'), counter: cell(r, 'counter'), note: cell(r, 'note'), worker: cell(r, 'worker') }))
+      const all = grid.map((r, i) => ({ xl: top + i + 1, r })).slice(c.headerRow - top).map(({ xl, r }) => ({ xl, date: toDate(r[col('date')]), no: cell(r, 'no'), kind: cell(r, 'kind'), dept: cell(r, 'dept'), part: cell(r, 'part'), process: cell(r, 'process'), type: cell(r, 'type'), issue: cell(r, 'issue'), counter: cell(r, 'counter'), note: cell(r, 'note'), worker: cell(r, 'worker') }))
         .filter((r) => r.date && r.kind && r.date.slice(0, 4) === year && r.date <= info.today);
       if (!all.length) { preview.replaceChildren(h('p', { class: 'form-error' }, '올해(' + year + '년) 이상발생 자료가 없습니다. 시트를 확인해 주세요.')); return; }
       const lastDate = all.reduce((m, r) => (r.date > m ? r.date : m), '');
@@ -217,6 +296,8 @@
         const ym = year + '-' + pad(m);
         try { infos[ym] = await Api.call('uploadInfo', { ym }); } catch (e) { preview.replaceChildren(h('p', { class: 'form-error' }, e.message)); return; }
       }
+      let pics = new Map();
+      try { pics = await xlsxPhotos(await file.files[0].arrayBuffer(), sheetSel.value); } catch (e) { pics = new Map(); }
       const toToday = h('input', { type: 'checkbox' });
       const result = h('p', { class: 'sub' });
       const box = h('div');
@@ -231,7 +312,8 @@
           const hasRow = new Set(inMonth.map((r) => r.date));
           const dates = shut ? [] : dayList(ym, cutoff).filter((d) => !done.has(d) && (hasRow.has(d) || !off(d)));
           const set = new Set(dates);
-          return { ym, shut, dates, rows: inMonth.filter((r) => set.has(r.date)), skipRows: inMonth.filter((r) => !set.has(r.date)).length };
+          const rows = inMonth.filter((r) => set.has(r.date));
+          return { ym, shut, dates, rows, skipRows: inMonth.length - rows.length, photos: rows.reduce((n, r) => n + (pics.get(r.xl) || []).length, 0) };
         });
       };
       const apply = h('button', { class: 'btn', type: 'button', onclick: async () => {
@@ -249,12 +331,27 @@
             for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
             fileId = (await Api.call('uploadOriginal', { name: f.name, date: todo[0].dates[0], data: btoa(bin) })).fileId;
           } else UI.toast('10MB를 넘어 원본 파일은 저장하지 않았습니다.');
-          let nd = 0, nr = 0;
+          let nd = 0, nr = 0, np = 0;
+          const total = todo.reduce((n, x) => n + x.photos, 0);
           for (const x of todo) {
-            const r = await Api.call('uploadSave', { dates: x.dates, rows: x.rows, fileId, overwrite: false });
+            const send = [];
+            for (const row of x.rows) {
+              const ids = [];
+              for (const pic of (pics.get(row.xl) || []).slice(0, 5)) {
+                result.textContent = '사진을 올리는 중입니다. (' + (np + 1) + '/' + total + ')';
+                try {
+                  const data = await ImageTool.compress(new File([pic.bytes], 'p.' + pic.ext, { type: MIME[pic.ext] || 'image/png' }));
+                  ids.push((await Api.call('uploadPhoto', { date: row.date, data })).fileId);
+                } catch (err) { /* 읽을 수 없는 그림은 건너뛴다 */ }
+                np++;
+              }
+              send.push(Object.assign({}, row, { photos: ids }));
+            }
+            result.textContent = '반영하는 중입니다.';
+            const r = await Api.call('uploadSave', { dates: x.dates, rows: send, fileId, overwrite: false });
             okMonths++; nd += r.dates; nr += r.rows;
           }
-          UI.toast('완료: ' + okMonths + '개월, ' + nd + '일, ' + nr + '건을 반영했습니다.');
+          UI.toast('완료: ' + okMonths + '개월, ' + nd + '일, ' + nr + '건, 사진 ' + np + '장을 반영했습니다.');
           reload();
         } catch (e) { result.textContent = (okMonths ? okMonths + '개월은 반영했고, 그 뒤에서 멈췄습니다. ' : '') + e.message; apply.disabled = false; }
       } }, '반영');
@@ -264,8 +361,8 @@
         apply.disabled = !days;
         fill(box,
           h('div', { class: 'table-wrap' }, h('table', { class: 'data' },
-            h('thead', null, h('tr', null, ['월', '올릴 날짜', '올릴 건수', '제외한 건수', '상태'].map((x) => h('th', null, x)))),
-            h('tbody', null, list.map((x) => h('tr', null, h('td', null, x.ym), h('td', { class: 'num' }, x.dates.length), h('td', { class: 'num' }, x.rows.length), h('td', { class: 'num' }, x.skipRows),
+            h('thead', null, h('tr', null, ['월', '올릴 날짜', '올릴 건수', '사진', '제외한 건수', '상태'].map((x) => h('th', null, x)))),
+            h('tbody', null, list.map((x) => h('tr', null, h('td', null, x.ym), h('td', { class: 'num' }, x.dates.length), h('td', { class: 'num' }, x.rows.length), h('td', { class: 'num' }, x.photos), h('td', { class: 'num' }, x.skipRows),
               h('td', null, x.shut ? '마감(제외)' : x.dates.length ? '신규' : '올릴 것 없음')))))),
           h('p', { class: 'sub' }, '총 ' + days + '일, ' + total + '건을 올립니다. 이미 올라간 날짜와 마감한 달은 건너뜁니다.'));
       };
