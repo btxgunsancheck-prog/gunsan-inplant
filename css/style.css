@@ -1460,3 +1460,7 @@ body { background-color: #F2F3F5; background-image: repeating-linear-gradient(13
 .abn-xl .abn-pic { min-width: 150px; }
 .abn-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 4px; }
 .abn-thumbs .thumb { aspect-ratio: 4 / 3; border-radius: 6px; }
+
+/* 이상발생 직접 입력: 발생일이 잘리지 않게 칸을 넓힌다 */
+.abn-manual .cfg-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.abn-manual input[type=date] { font-size: 15px; min-width: 0; width: 100%; padding-left: 10px; padding-right: 8px; }
