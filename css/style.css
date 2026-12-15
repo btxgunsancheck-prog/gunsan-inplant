@@ -843,6 +843,27 @@ table.data select:not([multiple]) { padding-right: 30px; background-position: ri
 .best-card.editing { border-color: var(--accent); }
 @media (max-width: 833px) { .best-pics { grid-template-columns: minmax(0, 1fr); } }
 @media print { .best-photos img { cursor: default; } }
+/* 우수개선현황 인쇄: A4 가로 한 장에 카드 한 건을 꽉 채운다(글자 위, 사진 아래를 남은 높이만큼) */
+@media print {
+  .print-page .wrap, .print-page .wrap.wide { max-width: none; width: 100%; padding: 0; margin: 0; }
+  .print-page .best-card { display: flex; flex-direction: column; height: 191mm; margin: 0; padding: 4mm 5mm; border: 0; border-radius: 0; box-sizing: border-box; overflow: hidden; break-inside: avoid; break-after: page; page-break-after: always; }
+  .print-page .best-card:last-child { break-after: auto; page-break-after: auto; }
+  .print-page .best-no { padding-bottom: 2mm; margin-bottom: 3mm; flex: none; }
+  .print-page .best-meta { margin: 0 0 3mm; flex: none; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .print-page .best-cols, .print-page .best-pics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .print-page .best-meta dd, .print-page .best-cols .pre, .print-page .best-cols .sub { font-size: 11px; line-height: 1.4; }
+  .print-page .best-cols { gap: 3mm; margin-bottom: 3mm; flex: none; }
+  .print-page .best-cols > div { padding: 2mm 3mm; }
+  .print-page .best-cols h4 { margin: 0 0 1mm; font-size: 11px; }
+  .print-page .best-pics { flex: 1 1 0; min-height: 0; gap: 4mm; margin: 0; }
+  .print-page .best-panel { display: flex; flex-direction: column; min-height: 0; }
+  .print-page .best-panel h4 { flex: none; padding: 2mm; font-size: 12px; }
+  .print-page .best-photos { flex: 1 1 0; min-height: 0; padding: 2mm; gap: 2mm; grid-auto-rows: minmax(0, 1fr); }
+  .print-page .best-photos.n1 { grid-template-rows: minmax(0, 1fr); }
+  .print-page .best-photos img { width: 100%; height: 100%; aspect-ratio: auto; object-fit: contain; background: #fff; border-radius: 4px; min-height: 0; }
+  .print-page .best-nophoto { padding: 10mm 2mm; }
+  .print-page .best-panel, .print-page .best-cols > div { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
 
 /* 조회 월 선택 */
 .month-pick { align-items: center; margin: 0 0 16px; }
