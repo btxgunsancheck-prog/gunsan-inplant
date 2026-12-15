@@ -488,6 +488,41 @@ const KpiData = (() => {
     }, () => {});
   }
 
+  /* 이상발생 내역: 원본 엑셀(MES 이상신고 대책정리) 열 그대로 그 달의 건을 보여 준다. 사진은 업로드 때 엑셀에서 뽑아 둔 것이다. */
+  function abnormalPanel(alive) {
+    const head = ['No', '날짜', '이상신고No.', '발생구분', '담당직', '작업자', '품번/수량', '발생공정', '이상유형', 'ISSUE (문제)', 'COUNTERMEASURE (대책)', 'Picture (사진)', '비고'];
+    const sel = h('select', { 'aria-label': '월 선택' });
+    const box = h('div', null, UI.skeleton(2));
+    let year = '', seq = 0;
+    const load2 = () => {
+      const mine = ++seq;
+      box.replaceChildren(UI.skeleton(2));
+      Api.call('abnormalList', { ym: year + '-' + sel.value }).then((d) => {
+        if (!alive() || mine !== seq) return;
+        if (!d.items.length) { box.replaceChildren(UI.empty('이 달에 올라온 이상발생 내역이 없습니다.', 'data')); return; }
+        box.replaceChildren(h('div', { class: 'table-wrap' }, h('table', { class: 'data abn-xl' },
+          h('thead', null, h('tr', null, head.map((x) => h('th', null, x)))),
+          h('tbody', null, d.items.map((it, i) => h('tr', null,
+            h('td', { class: 'num' }, i + 1), h('td', null, it.date), h('td', null, it.no), h('td', null, it.kind), h('td', null, it.dept), h('td', null, it.worker),
+            [it.part, it.process, it.type, it.issue, it.counter].map((v2, k) => h('td', { class: k >= 3 ? 'pre abn-long' : 'pre' }, v2 || '')),
+            h('td', { class: 'abn-pic' }, it.photos.length ? h('div', { class: 'abn-thumbs' }, it.photos.map((f) => UI.thumb(f))) : ''),
+            h('td', { class: 'pre' }, it.note || '')))))),
+          h('p', { class: 'sub' }, '총 ' + d.items.length + '건'));
+      }, (e) => { if (alive() && mine === seq) box.replaceChildren(UI.error(e.message, load2)); });
+    };
+    sel.onchange = load2;
+    const el = h('div', { class: 'panel abn-panel' }, UI.cardHead('list', '이상발생 내역'), h('div', { class: 'toolbar no-print' }, sel), box);
+    return {
+      el,
+      show(y, curMon) {
+        if (year === y && sel.options.length) return;
+        year = y;
+        sel.replaceChildren(...MONTHS.filter((x) => x <= curMon).map((x) => h('option', { value: String(x).padStart(2, '0'), selected: x === curMon }, x + '월')));
+        load2();
+      }
+    };
+  }
+
   Router.add('/kpi/:team/:code', (params, app, alive) => {
     const dept = deptOf(params.team);
     const metric = METRICS.find((m) => m.code === params.code);
@@ -496,6 +531,7 @@ const KpiData = (() => {
     destroyCharts();
     const charts2 = h('div', { class: 'chart-grid' });
     const extra = h('div');
+    const abn = metric.code === 'D1' && !UI.has('GUEST') ? abnormalPanel(alive) : null;
     let listed = false;
     const draw = (d) => {
       if (!d.depts.includes(dept)) { body.replaceChildren(h('p', { class: 'sub center' }, '이 KPI를 볼 권한이 없습니다.')); return; }
@@ -510,7 +546,8 @@ const KpiData = (() => {
         h('div', { class: 'row-btns no-print' }, h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => window.print() }, '인쇄'),
           metric.code === 'C1' ? h('a', { class: 'btn ghost', href: '#/kpi/best' }, '우수개선현황') : null,
           metric.code === 'Q3' && !UI.has('GUEST') ? h('a', { class: 'btn ghost', href: '#/pallet' }, '팔레트 실적 목록') : null),
-        charts2, descTable(T, dept, metric), descMobile(T, dept, metric), extra);
+        charts2, abn && abn.el, descTable(T, dept, metric), descMobile(T, dept, metric), extra);
+      if (abn) abn.show(T.year, T.curMon);
       drawCharts(charts2, T, dept, metric.code);
       if (!listed) {
         listed = true;
