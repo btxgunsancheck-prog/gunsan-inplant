@@ -143,23 +143,30 @@
     const [y, m] = info.ym.split('-').map(Number);
     const first = new Date(y, m - 1, 1).getDay();
     const last = new Date(y, m, 0).getDate();
-    const days = new Set(info.days), hol = new Set(info.holidays);
+    const days = new Set(info.days);
+    /* 생산계획이 있는 달은 계획에 대수가 있는 날만 생산일, 나머지는 휴무. 없는 달은 직접 지정한 휴무일을 쓴다. */
+    const byPlan = Array.isArray(info.planDays);
+    const plan = new Set(info.planDays || []);
+    const hol = new Set(info.holidays);
+    const isOff = (iso) => (byPlan ? !plan.has(iso) : hol.has(iso));
+    const canToggle = info.canHoliday && !byPlan;
     const cells = [];
     ['일', '월', '화', '수', '목', '금', '토'].forEach((d) => cells.push(h('div', { class: 'cal-h' }, d)));
     for (let i = 0; i < first; i++) cells.push(h('div'));
     for (let d = 1; d <= last; d++) {
       const iso = info.ym + '-' + pad(d);
-      const state = hol.has(iso) ? 'off' : days.has(iso) ? 'done' : iso <= info.today ? 'miss' : '';
+      const state = days.has(iso) ? 'done' : isOff(iso) ? 'off' : iso <= info.today ? 'miss' : '';
       const label = { off: '휴무', done: '업로드', miss: '미업로드', '': '' }[state];
-      cells.push(h(info.canHoliday ? 'button' : 'div', {
-        class: 'cal-d ' + state, type: info.canHoliday ? 'button' : null,
-        onclick: info.canHoliday ? async () => {
+      cells.push(h(canToggle ? 'button' : 'div', {
+        class: 'cal-d ' + state, type: canToggle ? 'button' : null,
+        onclick: canToggle ? async () => {
           try { await Api.call('holidaySave', { date: iso, on: !hol.has(iso) }); reload(); } catch (e) { UI.toast(e.message, true); }
         } : null
       }, h('span', null, d), h('small', null, label)));
     }
     return h('div', null, h('h2', { class: 'block-h' }, m + '월 업로드 현황'), h('div', { class: 'calendar' }, cells),
-      info.canHoliday && h('p', { class: 'hint' }, '날짜를 누르면 휴무일로 지정하거나 해제합니다.'));
+      byPlan ? h('p', { class: 'hint' }, m + '월 생산계획에 맞춰 생산일은 업로드 대상, 나머지는 휴무로 표시합니다.')
+        : h('p', { class: 'hint' }, m + '월 생산계획이 아직 없습니다.' + (info.canHoliday ? ' 날짜를 누르면 휴무일로 지정하거나 해제합니다.' : '')));
   }
 
   function abnormalTab(host, info, reload) {
