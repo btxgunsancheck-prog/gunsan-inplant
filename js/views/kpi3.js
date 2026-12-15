@@ -301,8 +301,12 @@
         x.sys += num(r[at('전산금액')]);
         x.diff += num(r[at('차이금액')]);
       });
-      const months = Object.keys(byYm).filter((m) => m.slice(0, 4) === year && m <= nowYm).sort();
-      if (!months.length) { preview.replaceChildren(h('p', { class: 'form-error' }, '올해 반영할 월이 없습니다.')); return; }
+      const inYear = Object.keys(byYm).filter((m) => m.slice(0, 4) === year && m <= nowYm).sort();
+      /* 누적 파일에는 마감한 달도 들어 있다. 서버는 마감한 달이 섞이면 전체를 거절하므로 빼고 올린다. */
+      const shut = inYear.filter((m) => (info.closed || []).includes(m));
+      const months = inYear.filter((m) => !shut.includes(m));
+      const skipped = shut.length ? h('p', { class: 'work-note' }, '마감한 달은 제외했습니다: ' + shut.join(', ') + '. 고치려면 먼저 마감을 해제해 주세요.') : null;
+      if (!months.length) { fill(preview, skipped, h('p', { class: 'form-error' }, inYear.length ? '반영할 수 있는 달이 없습니다.' : '올해 반영할 월이 없습니다.')); return; }
       const r4 = (n) => Math.round(n * 10000) / 10000;
       const rows = months.map((m) => {
         const x = byYm[m];
@@ -331,6 +335,7 @@
         } catch (e) { result.textContent = e.message; apply.disabled = false; }
       } }, '반영');
       fill(preview,
+        skipped,
         h('div', { class: 'table-wrap' }, h('table', { class: 'data' },
           h('thead', null, h('tr', null, ['연월', '실사 건', '불일치 건', '품목기준', '금액기준', '재고보정(백만원)', '클레임(백만원)', '상태'].map((x) => h('th', null, x)))),
           h('tbody', null, rows.map((r) => h('tr', null, h('td', null, r.ym), h('td', { class: 'num' }, r.total), h('td', { class: 'num' }, r.miss),
