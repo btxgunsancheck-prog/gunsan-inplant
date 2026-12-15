@@ -8,6 +8,14 @@ const Push = (() => {
   const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   const isMobile = () => isIos() || /android/i.test(navigator.userAgent);
   const device = () => (isIos() ? 'iPhone' : /android/i.test(navigator.userAgent) ? 'Android' : 'PC').slice(0, 40);
+  const isSamsung = () => /SamsungBrowser/i.test(navigator.userAgent);
+  const HELP = '크롬으로 접속해 앱을 설치한 뒤 켜 주세요. (아이폰은 사파리에서 홈 화면에 추가)';
+  /* 허용 창이 뜨지 않는 브라우저에서는 끝나지 않을 수 있어 기다리는 시간을 정한다. */
+  const WAIT = 30000;
+  const within = (promise, text) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(text + ' ' + HELP)), WAIT);
+    promise.then((v) => { clearTimeout(timer); resolve(v); }, (e) => { clearTimeout(timer); reject(e); });
+  });
   let messaging = null;
   let reg = null;
 
@@ -42,9 +50,9 @@ const Push = (() => {
   }
 
   async function enable() {
-    const perm = await Notification.requestPermission();
+    const perm = await within(Notification.requestPermission(), '허용 창이 뜨지 않거나 응답이 없습니다.');
     if (perm !== 'granted') throw new Error(perm === 'denied' ? '알림이 차단되어 있습니다. 휴대폰 설정에서 이 앱의 알림을 허용해 주세요.' : '알림을 허용하지 않았습니다.');
-    const t = await token();
+    const t = await within(token(), '알림 등록이 30초 넘게 끝나지 않습니다.');
     if (!t) throw new Error('이 기기에서는 알림을 켤 수 없습니다.');
     await Api.call('pushRegister', { token: t, device: device() });
     try { localStorage.setItem('push-sync', String(Date.now())); } catch (e) { /* 저장 불가는 무시 */ }
@@ -71,5 +79,5 @@ const Push = (() => {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.link) location.hash = e.data.link; });
   }
-  return { status, enable, disable, sync, isIos, isMobile };
+  return { status, enable, disable, sync, isIos, isMobile, isSamsung, HELP };
 })();
