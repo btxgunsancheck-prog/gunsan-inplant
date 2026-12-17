@@ -114,7 +114,7 @@
       if (!upBox.childNodes.length) {
         if (d.canUploadCats.length) {
           upBox.append(h('details', { class: 'config lib-up', open: !d.items.some((x) => x.category !== TIS) },
-            h('summary', null, '자료 올리기 (회사 규정·지침, 안전·교육, 양식)'),
+            h('summary', null, '자료 올리기 (회사 규정·지침, 안전, 교육, 양식)'),
             generalUpload(d.canUploadCats, (c) => { cat = c; load(); })));
         }
         if (d.canUpload.length) {
