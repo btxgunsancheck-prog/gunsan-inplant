@@ -250,7 +250,9 @@
     } },
       planOn ? planBox : null, UI.field('제목', title), UI.field('내용', body),
       board === 'notice' && UI.has('NOTICE_WRITE') && h('label', { class: 'check' }, pinned, h('span', null, '상단 고정')),
-      existing.length ? keep : null, board === 'plan' ? null : picker.el, h('div', { class: 'submit-bar' }, btn));
+      existing.length ? keep : null, board === 'plan' ? null : picker.el,
+      board === 'work' && !cur ? h('p', { class: 'sub work-note' }, '고객사 생산계획 배포분(화·목)은 제목을 "[생산계획] 12/17(목) 배포분"처럼 쓰고 파일을 첨부해 올려 주세요. 이 글은 생산계획 달력·QR 근무캘린더·공수 현황에 반영되지 않습니다. 달력에 반영할 월 생산계획은 생산계획 화면의 "생산계획 올리기"로 올립니다.') : null,
+      board === 'plan' && !cur ? h('p', { class: 'sub work-note' }, '이 화면은 월 생산계획을 달력·근무캘린더·공수 현황에 반영하는 용도입니다. 주 2회 고객사 배포분은 업무 게시판에 올려 주세요(반영되지 않음).') : null, h('div', { class: 'submit-bar' }, btn));
     const progress = ProgressBox(form);
     app.replaceChildren(UI.hero(cur ? '글 수정' : board === 'plan' ? '생산계획 올리기' : NAMES[board] + ' 글쓰기'), h('section', { class: 'section' }, form));
   }
