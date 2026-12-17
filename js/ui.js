@@ -95,7 +95,7 @@ const UI = {
   },
   /* 2026-11-26 메뉴별 사진 배너(Gemini로 만든 가상 인물 사진, assets/banner/bNN.jpg). 번호는 메뉴 표 순서. 없으면 0(예전 그림). */
   BANNER_TOP: [1, 3, 4, 9, 13, 18],
-  LIB_BANNER: { '작업표준서': 6, '': 15, '회사 규정·지침': 16, '안전·교육': 17, '양식': 18, '생산계획': 3 },
+  LIB_BANNER: { '작업표준서': 6, '': 15, '회사 규정·지침': 16, '안전': 17, '교육': 17, '안전·교육': 17, '양식': 18, '생산계획': 3 },
   bannerOf(full) {
     const path = full.split('?')[0];
     const q = new URLSearchParams(full.split('?')[1] || '');
