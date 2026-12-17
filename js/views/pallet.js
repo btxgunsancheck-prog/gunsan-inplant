@@ -6,7 +6,7 @@
   const PAGE = 20;
   const canWrite = () => !UI.has('VIEW_EXEC') && UI.hasAny(['PALLET_WRITE', 'ADMIN']);
 
-  const photoRow = (ids) => (ids.length ? h('div', { class: 'thumbs' }, ids.map((id) => UI.thumb(id))) : h('p', { class: 'sub' }, '사진 없음'));
+  const photoRow = (ids) => (ids.length ? UI.attachments(ids) : h('p', { class: 'sub' }, '사진 없음'));
 
   Router.add('/pallet', (params, app, alive) => {
     const thisYear = new Date().getFullYear();
@@ -100,10 +100,10 @@
       drawKind();
       const form = h('form', { class: 'narrow write-form' });
       const keepBefore = it ? it.beforePhotos.slice() : [], keepAfter = it ? it.afterPhotos.slice() : [];
-      const before = PhotoPicker(Math.max(0, 3 - keepBefore.length), '개선 전 사진');
-      const after = PhotoPicker(Math.max(0, 3 - keepAfter.length), '개선 후 사진');
+      const before = PhotoPicker(Math.max(0, 3 - keepBefore.length), '개선 전 사진', null, { file: true });
+      const after = PhotoPicker(Math.max(0, 3 - keepAfter.length), '개선 후 사진', null, { file: true });
       const kept = (ids, kindName) => (ids.length ? h('div', { class: 'field' }, h('span', { class: 'field-label' }, '등록된 ' + (kindName === 'before' ? '개선 전' : '개선 후') + ' 사진'),
-        h('div', { class: 'picker-row' }, ids.map((fid) => h('div', { class: 'picker-item' }, h('img', { src: UI.thumbUrl(fid), alt: '등록된 사진' }),
+        h('div', { class: 'picker-row' }, ids.map((fid) => h('div', { class: 'picker-item' }, UI.isFileToken(fid) ? h('span', { class: 'file-tile' }, h('b', null, 'FILE'), h('small', null, UI.fileInfo(fid).name)) : h('img', { src: UI.thumbUrl(fid), alt: '등록된 사진' }),
           h('button', { type: 'button', class: 'picker-x', 'aria-label': '사진 빼기', onclick: async () => {
             if (!confirm('이 사진을 뺄까요?')) return;
             try { await Api.call('palletPhotoDelete', { id, kind: kindName, fileId: fid }); UI.toast('사진을 뺐습니다.'); formView(app, alive, id); } catch (e) { UI.toast(e.message, true); }

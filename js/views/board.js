@@ -93,7 +93,7 @@
         p.plan ? h('div', { class: 'row-btns no-print' }, PlanSource.button(p.plan, load)) : null,
         p.plan ? h('div', { class: 'plan-post' }, Plan.calendar(p.plan),
           h('p', { class: 'sub' }, '원본 ' + p.plan.file + (p.plan.dist ? ' · 배포 ' + p.plan.dist : ''))) : null,
-        p.photos.length ? h('div', { class: 'thumbs' }, p.photos.map((f) => UI.thumb(f))) : null,
+        UI.attachments(p.photos),
         p.reads ? readsPanel(p.reads) : null,
         UI.has('OTHER') ? null : h('h2', { class: 'comment-h' }, '댓글 ' + p.comments.length),
         h('ul', { class: 'comments' }, p.comments.map((c) => h('li', null,
@@ -128,10 +128,10 @@
     const existing = cur ? cur.photos.slice() : [];
     const removed = [];
     const left = 5 - existing.length;
-    const picker = PhotoPicker(left, '사진');
+    const picker = PhotoPicker(left, '사진·파일', null, { file: true });
     const keep = h('div', { class: 'thumbs' });
     const drawKeep = () => keep.replaceChildren(...existing.filter((x) => !removed.includes(x)).map((x) => h('div', { class: 'picker-item' },
-      h('img', { src: UI.thumbUrl(x), alt: '첨부 사진' }),
+      UI.isFileToken(x) ? h('span', { class: 'file-tile' }, h('b', null, 'FILE'), h('small', null, UI.fileInfo(x).name)) : h('img', { src: UI.thumbUrl(x), alt: '첨부 사진' }),
       h('button', { type: 'button', class: 'picker-x', 'aria-label': '사진 빼기', onclick: () => { removed.push(x); drawKeep(); } }, '×'))));
     drawKeep();
     const btn = h('button', { class: 'btn wide', type: 'submit' }, cur ? '수정' : '등록');

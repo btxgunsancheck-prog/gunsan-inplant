@@ -66,8 +66,8 @@
       pre = PhotoPreload(() => Api.call('photoDraft', { code: drawCode, date: form.elements.date ? form.elements.date.value : '' }).then((r) => r.ticket));
       issuePre = pre.kind('issue');
       counterPre = pre.kind('counter');
-      issuePicker = PhotoPicker(3, '문제 사진', issuePre);
-      counterPicker = PhotoPicker(3, '대책 사진', counterPre);
+      issuePicker = PhotoPicker(3, '문제 사진', issuePre, { file: drawCode !== 'S1' });
+      counterPicker = PhotoPicker(3, '대책 사진', counterPre, { file: drawCode !== 'S1' });
       const val = (n) => values[n] || '';
       const today = App.home.today;
       if (code === 'D1') {
@@ -364,7 +364,7 @@
 
   function photosOf(item, kind, ids, count) {
     if (!count) return null;
-    if (!item.privatePhoto) return h('div', { class: 'thumbs' }, ids.map((f) => UI.thumb(f)));
+    if (!item.privatePhoto) return UI.attachments(ids);
     return h('div', { class: 'row-btns' }, h('span', { class: 'sub' }, '사진 있음'),
       Array.from({ length: count }, (_, i) => h('button', { class: 'btn ghost', type: 'button', onclick: () => privatePhoto(item, kind, i) }, '확대 ' + (i + 1))));
   }
@@ -421,7 +421,7 @@
       /* 대책 사진은 고르는 즉시 미리 올리고, 확인할 때 함께 붙인다. */
       const pre = PhotoPreload(() => item.ticket || Api.call('photoTicket', { id: item.id }).then((r) => r.ticket));
       const counterPre = pre.kind('counter');
-      const counter = PhotoPicker(Math.max(0, 3 - item.counterCount), '대책 사진 추가', counterPre);
+      const counter = PhotoPicker(Math.max(0, 3 - item.counterCount), '대책 사진 추가', counterPre, { file: item.code !== 'S1' });
       const reason = h('input', { placeholder: '집계 제외 사유(필수)', 'aria-label': '집계 제외 사유' });
       const confirmBtn = h('button', { class: 'btn', type: 'button' }, '확인');
       const confirmOne = async () => {

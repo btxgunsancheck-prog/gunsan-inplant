@@ -48,7 +48,7 @@
     const title = h('input', { required: true, maxlength: 200, placeholder: '제목을 입력해 주세요', value: typing.title || '', oninput: (e) => { typing.title = e.target.value; } });
     const body = h('textarea', { rows: 8, required: true, maxlength: 5000, placeholder: '내용을 입력해 주세요', value: typing.body || '', oninput: (e) => { typing.body = e.target.value; } });
     const cat = catPicker(typing.cat, (c) => { typing.cat = c; });
-    const picker = PhotoPicker(3, '사진');
+    const picker = PhotoPicker(3, '사진·파일', null, { file: true });
     const btn = h('button', { class: 'btn', type: 'submit' }, '건의 등록');
     const form = h('form', { class: 'form-grid write-form', onsubmit: async (e) => {
       e.preventDefault();
@@ -104,6 +104,11 @@
       const slot = h('div', { class: 'thumb skeleton-box' });
       box.append(slot);
       Api.call('suggestPhoto', { id, index: i }).then((r) => {
+        if (r.file) {
+          const href = 'data:' + (r.type || 'application/octet-stream') + ';base64,' + r.data;
+          slot.replaceWith(h('a', { class: 'file-chip', href, download: r.name || '첨부 파일' }, h('b', null, ((String(r.name).match(/\.([A-Za-z0-9]+)$/) || [])[1] || 'FILE').toUpperCase().slice(0, 5)), h('span', null, r.name || '첨부 파일')));
+          return;
+        }
         const src = 'data:image/jpeg;base64,' + r.data;
         slot.replaceWith(h('img', { class: 'thumb', src, alt: '첨부 사진', onclick: () => UI.lightbox(src) }));
       }, () => { slot.classList.add('thumb-failed'); });
