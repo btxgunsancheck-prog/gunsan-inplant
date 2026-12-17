@@ -9,18 +9,47 @@
     let q = '';
     const body = h('div', { class: 'wrap' }, UI.skeleton(6));
     const search = h('input', { type: 'search', placeholder: '제목 검색', 'aria-label': '제목 검색' });
+    /* 선택 삭제(2026-12-17): 글쓰기 권한자만 PC 목록에서 여러 글을 체크해 한 번에 지운다. */
+    const canDelete = board !== 'plan' && canWrite(board) && (board === 'notice' || UI.isManager() || UI.has('ADMIN'));
     const draw = (data) => {
       if (!alive()) return;
+      const sel = new Set();
+      const delBtn = h('button', { class: 'btn ghost danger', type: 'button', disabled: true }, '선택 삭제');
+      const allChk = h('input', { type: 'checkbox', 'aria-label': '이 쪽의 글 모두 선택' });
+      const boxes = [];
+      const sync = () => {
+        delBtn.disabled = !sel.size;
+        delBtn.textContent = sel.size ? '선택 삭제 (' + sel.size + ')' : '선택 삭제';
+        allChk.checked = boxes.length > 0 && sel.size === boxes.length;
+      };
+      allChk.onchange = () => { boxes.forEach((b) => { b.box.checked = allChk.checked; if (allChk.checked) sel.add(b.id); else sel.delete(b.id); }); sync(); };
+      delBtn.onclick = async () => {
+        if (!sel.size) return;
+        if (!window.confirm('선택한 글 ' + sel.size + '개를 삭제할까요?\n삭제한 글은 되돌릴 수 없습니다.')) return;
+        delBtn.disabled = true;
+        try {
+          const r = await Api.call('boardDeleteMany', { board, ids: Array.from(sel) });
+          UI.toast(r.count + '개 글을 삭제했습니다.');
+          App.refreshInit();
+          page = 1; load();
+        } catch (e) { UI.toast(e.message, true); sync(); }
+      };
+      const chk = (p) => {
+        const box = h('input', { type: 'checkbox', 'aria-label': p.title + ' 선택', onclick: (e) => e.stopPropagation(), onchange: () => { if (box.checked) sel.add(p.id); else sel.delete(p.id); sync(); } });
+        boxes.push({ id: p.id, box });
+        return box;
+      };
       fill(body,
         data.items.length
-          ? [h('ul', { class: 'post-cards m-only' }, data.items.map((p) => h('li', { class: p.pinned ? 'pinned' : '' },
+          ? [canDelete ? h('div', { class: 'bulk-bar pc-only no-print' }, delBtn) : null, h('ul', { class: 'post-cards m-only' }, data.items.map((p) => h('li', { class: p.pinned ? 'pinned' : '' },
             h('a', { href: '#/board/' + board + '/' + p.id },
               h('span', { class: 'pc-title' }, p.read === false ? h('span', { class: 'chip mini new' }, '새 글') : null, p.pinned ? h('span', { class: 'chip mini bad' }, board === 'notice' ? '중요' : '고정') : null, p.title),
               h('span', { class: 'sub pc-meta' }, [p.author, UI.dateOnly(p.created), p.photoCount ? '사진 ' + p.photoCount : ''].filter(Boolean).join(' · ')))))),
           h('table', { class: 'data board-table pc-only' },
-            h('thead', null, h('tr', null, h('th', { class: 'c-no' }, '번호'), h('th', { class: 'c-kind' }, '구분'), h('th', null, '제목'),
+            h('thead', null, h('tr', null, canDelete ? h('th', { class: 'c-chk' }, allChk) : null, h('th', { class: 'c-no' }, '번호'), h('th', { class: 'c-kind' }, '구분'), h('th', null, '제목'),
               h('th', { class: 'c-who' }, '작성자'), h('th', { class: 'c-date' }, '등록일'), h('th', { class: 'c-att' }, '첨부'))),
             h('tbody', null, data.items.map((p, i) => h('tr', { class: p.pinned ? 'pinned' : '', onclick: () => { location.hash = '#/board/' + board + '/' + p.id; } },
+              canDelete ? h('td', { class: 'c-chk' }, chk(p)) : null,
               h('td', { class: 'c-no' }, p.pinned ? UI.icon('pin') : String(data.total - (data.page - 1) * data.size - i)),
               h('td', { class: 'c-kind' }, h('span', { class: 'chip ' + (p.pinned ? 'bad' : '') }, p.pinned ? (board === 'notice' ? '중요' : '고정') : '일반')),
               h('td', { class: 'c-title' }, p.read === false ? h('span', { class: 'chip mini new' }, '새 글') : null, h('a', { href: '#/board/' + board + '/' + p.id }, p.title)),
