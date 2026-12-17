@@ -135,6 +135,22 @@ const UI = {
     return h('select', { name }, placeholder && h('option', { value: '' }, placeholder),
       values.map((v) => h('option', { value: v, selected: v === current }, v)));
   },
+  /* 첨부 표시: 사진은 드라이브 ID만, 사진이 아닌 파일은 'f|ID|이름'. */
+  isFileToken(t) { return String(t).startsWith('f|'); },
+  fileInfo(t) { const s = String(t).split('|'); let name = ''; try { name = decodeURIComponent(s[2] || ''); } catch (e) { name = s[2] || ''; } return { id: s[1], name: name || '첨부 파일' }; },
+  fileUrl(t) { return 'https://drive.google.com/file/d/' + encodeURIComponent(UI.fileInfo(t).id) + '/view'; },
+  fileChip(t) {
+    const f = UI.fileInfo(t);
+    return h('a', { class: 'file-chip', href: UI.fileUrl(t), target: '_blank', rel: 'noopener noreferrer', title: f.name }, h('b', null, ((f.name.match(/\.([A-Za-z0-9]+)$/) || [])[1] || 'FILE').toUpperCase().slice(0, 5)), h('span', null, f.name));
+  },
+  /* 사진 칸(썸네일)과 파일 칸(내려받기 링크)을 나눠 보여 준다. */
+  attachments(tokens) {
+    const list = tokens || [];
+    const imgs = list.filter((x) => !UI.isFileToken(x)), files = list.filter(UI.isFileToken);
+    if (!list.length) return null;
+    return h('div', { class: 'attach' }, imgs.length ? h('div', { class: 'thumbs' }, imgs.map((f) => UI.thumb(f))) : null,
+      files.length ? h('div', { class: 'file-list' }, files.map((f) => UI.fileChip(f))) : null);
+  },
   thumbUrl(id, size) { return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + (size || 480); },
   thumb(id) {
     const img = h('img', { class: 'thumb', src: UI.thumbUrl(id), loading: 'lazy', alt: '첨부 사진' });
@@ -373,7 +389,7 @@ const UI = {
     const list = (input.getAttribute('accept') || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
     if (!list.length) return true;
     const n = f.name.toLowerCase();
-    return list.some((a) => (a.startsWith('.') ? n.endsWith(a) : a.endsWith('/*') ? f.type.startsWith(a.slice(0, -1)) : f.type === a));
+    return list.some((a) => (a.startsWith('.') ? n.endsWith(a) : a === '*/*' ? true : a.endsWith('/*') ? f.type.startsWith(a.slice(0, -1)) : f.type === a));
   };
   /* 놓은 자리를 포함하는 구역 중 가장 안쪽 구역과 그 안의 파일 칸들 */
   const find = (target) => {

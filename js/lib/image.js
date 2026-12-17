@@ -1,4 +1,20 @@
 /* 사진을 긴 변 1280px, JPEG 품질 0.75로 줄여 Base64 문자열로 돌려준다. */
+/* 사진이 아닌 첨부 파일(2026-12-17): 사진 칸에 모든 파일을 올릴 수 있다. 실행 파일은 서버가 막고 화면에서도 먼저 알려 준다. */
+const FILE_BLOCK = ['exe', 'bat', 'cmd', 'com', 'scr', 'msi', 'js', 'jse', 'vbs', 'vbe', 'wsf', 'ps1', 'jar', 'dll', 'lnk', 'hta', 'reg', 'apk', 'sh', 'pif', 'cpl'];
+const MAX_ATTACH = 10 * 1048576;
+const isImageFile = (f) => /^image\//i.test(f.type || '') || /\.(jpe?g|png|gif|bmp|webp|heic|heif)$/i.test(f.name || '');
+const fileExt = (f) => ((String(f.name || '').match(/\.([A-Za-z0-9]+)$/) || [])[1] || '').toLowerCase();
+const readBase64 = (file) => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result).split(',')[1] || '');
+  r.onerror = reject;
+  r.readAsDataURL(file);
+});
+/* 올릴 내용: 사진은 JPEG로 줄이고, 그 밖의 파일은 그대로 보낸다. */
+async function photoPayload(file) {
+  if (isImageFile(file)) return { data: await ImageTool.compress(file) };
+  return { data: await readBase64(file), file: true, name: file.name };
+}
 const isHeic = (f) => /image\/hei[cf]/i.test(f.type || '') || /\.(heic|heif)$/i.test(f.name || '');
 let heicLoader = null;
 /* HEIC(아이폰 원본)는 PC 브라우저가 열지 못하므로, 필요할 때만 변환 도구를 불러와 JPEG로 바꾼다. */
@@ -73,11 +89,12 @@ ImageTool.square = async function (file, size = 300) {
 
 /* 사진 선택 칸. 고른 사진의 미리보기와 삭제를 맡는다.
    preload를 주면 고르는 즉시 뒤에서 미리 올리고, 사진 위에 진행 상태를 보여 준다. */
+/* opts.file: 사진이 아닌 모든 파일도 받는다. opts.ratio: 사진을 이 비율로 자른다. */
 function PhotoPicker(max, label, preload, opts) {
   const files = [];
   const urls = new Map();
   const row = h('div', { class: 'picker-row' });
-  const input = h('input', { type: 'file', accept: 'image/*,.heic,.heif', multiple: true, hidden: true, onchange: async () => {
+  const input = h('input', { type: 'file', accept: opts && opts.file ? '*/*' : 'image/*,.heic,.heif', multiple: true, hidden: true, onchange: async () => {
     const picked = Array.from(input.files);
     input.value = '';
     if (picked.some(isHeic)) UI.toast('HEIC 사진을 JPEG로 바꾸는 중입니다. 잠시만 기다려 주세요.');
@@ -85,7 +102,14 @@ function PhotoPicker(max, label, preload, opts) {
     for (const f0 of picked) {
       if (files.length >= max) { full = true; break; }
       let f;
-      try { f = await ImageTool.toJpegIfHeic(f0); } catch (e) { UI.toast(e.message || '사진을 변환하지 못했습니다.', true); continue; }
+      if (!isImageFile(f0)) {
+        if (!(opts && opts.file)) { UI.toast('사진 파일만 올릴 수 있습니다.', true); continue; }
+        if (FILE_BLOCK.includes(fileExt(f0))) { UI.toast('실행 파일(' + fileExt(f0) + ')은 올릴 수 없습니다.', true); continue; }
+        if (f0.size > MAX_ATTACH) { UI.toast(f0.name + ': 파일은 10MB까지 올릴 수 있습니다.', true); continue; }
+        f = f0;
+      } else {
+        try { f = await ImageTool.toJpegIfHeic(f0); } catch (e) { UI.toast(e.message || '사진을 변환하지 못했습니다.', true); continue; }
+      }
       if (files.length >= max) { full = true; break; }
       if (opts && opts.ratio) f.cropRatio = opts.ratio;
       files.push(f);
@@ -101,16 +125,16 @@ function PhotoPicker(max, label, preload, opts) {
       files.map((f, i) => {
         if (!urls.has(f)) urls.set(f, URL.createObjectURL(f));
         const st = preload ? preload.state(f) : '';
-        return h('div', { class: 'picker-item' + (st ? ' up-' + st : '') },
-          h('img', { src: urls.get(f), alt: '선택한 사진' }),
+        return h('div', { class: 'picker-item' + (st ? ' up-' + st : '') + (isImageFile(f) ? '' : ' picker-file') },
+          isImageFile(f) ? h('img', { src: urls.get(f), alt: '선택한 사진' }) : h('span', { class: 'file-tile' }, h('b', null, (fileExt(f) || 'FILE').toUpperCase().slice(0, 5)), h('small', null, f.name)),
           st ? h('span', { class: 'picker-state' }, STATE[st]) : null,
           h('button', { type: 'button', class: 'picker-x', 'aria-label': '사진 빼기', onclick: () => { files.splice(i, 1); draw(); } }, '×'));
       }),
-      files.length < max ? h('button', { type: 'button', class: 'picker-add', onclick: () => input.click() }, UI.icon('photo'), h('span', null, '사진 추가')) : ''
+      files.length < max ? h('button', { type: 'button', class: 'picker-add', onclick: () => input.click() }, UI.icon('photo'), h('span', null, opts && opts.file ? '사진·파일 추가' : '사진 추가')) : ''
     );
   }
   draw();
-  return { el: h('div', { class: 'field' }, h('span', { class: 'field-label' }, label + ' (최대 ' + max + '장)'), opts && opts.ratio ? h('p', { class: 'hint' }, '사진은 휴대폰을 가로로 돌려 찍어 주세요. 세로 사진은 위아래가 잘려 올라갑니다.') : null, row, input), files, draw };
+  return { el: h('div', { class: 'field' }, h('span', { class: 'field-label' }, label + ' (최대 ' + max + (opts && opts.file ? '개)' : '장)')), opts && opts.ratio ? h('p', { class: 'hint' }, '사진은 휴대폰을 가로로 돌려 찍어 주세요. 세로 사진은 위아래가 잘려 올라갑니다.') : null, row, input), files, draw };
 }
 
 /* 미리 올리기. getTicket은 표(ticket)를 돌려주는 함수로, 처음 사진을 고를 때 한 번만 부른다.
@@ -128,8 +152,7 @@ function PhotoPreload(getTicket) {
     states.set(file, 'wait');
     const p = (async () => {
       const t = await ticket();
-      const data = await ImageTool.compress(file);
-      const res = await Api.call('photoUpload', { ticket: t, seq: ++preloadSeq, data });
+      const res = await Api.call('photoUpload', Object.assign({ ticket: t, seq: ++preloadSeq }, await photoPayload(file)));
       return { fileId: res.fileId, kind };
     })();
     jobs.set(file, p);
@@ -170,8 +193,8 @@ async function uploadPhotos(jobs, ticket, onProgress, attachOne) {
     while (next < jobs.length) {
       const job = jobs[next++];
       try {
-        const data = await ImageTool.compress(job.file);
-        const res = await Api.call('photoUpload', Object.assign({ ticket, seq: job.seq, data }, attachOne ? { attach: true, kind: job.kind || '' } : {}));
+        const payload = await photoPayload(job.file);
+        const res = await Api.call('photoUpload', Object.assign({ ticket, seq: job.seq }, payload, attachOne ? { attach: true, kind: job.kind || '' } : {}));
         done.push({ fileId: res.fileId, kind: job.kind || '', attached: !!res.attached });
       } catch (e) {
         failed.push(job);

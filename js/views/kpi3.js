@@ -31,7 +31,7 @@
       h('button', { class: 'picker-x', type: 'button', 'aria-label': '행 빼기', onclick: () => { rows.splice(i, 1); draw(); } }, '×'))));
     draw();
     const have = ((data.detail && data.detail.photos) || []).length;
-    const picker = PhotoPicker(Math.max(0, 3 - have), '교육 사진');
+    const picker = PhotoPicker(Math.max(0, 3 - have), '교육 자료', null, { file: true });
     const btn = h('button', { class: 'btn wide', type: 'button', disabled: data.closed });
     btn.textContent = '저장';
     const wrap = h('div', { class: 'narrow' },

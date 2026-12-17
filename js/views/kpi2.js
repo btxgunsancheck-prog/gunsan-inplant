@@ -473,7 +473,7 @@ const KpiData = (() => {
       it.detail.counter && h('p', { class: 'pre sub' }, '대책: ' + it.detail.counter),
       it.reason && h('p', { class: 'sub' }, '제외 사유: ' + it.reason),
       it.privatePhoto ? (it.issueCount + it.counterCount ? h('p', { class: 'sub' }, '사진 있음') : null)
-        : (it.issuePhotos.length + it.counterPhotos.length ? h('div', { class: 'thumbs' }, it.issuePhotos.concat(it.counterPhotos).map((f) => UI.thumb(f))) : null));
+        : (it.issuePhotos.length + it.counterPhotos.length ? UI.attachments(it.issuePhotos.concat(it.counterPhotos)) : null));
     month.onchange = load2; status.onchange = load2;
     host.replaceChildren(h('h2', { class: 'block-h' }, '건별 목록'), h('div', { class: 'toolbar no-print' }, month, status), list);
     load2();
