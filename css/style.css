@@ -1580,10 +1580,9 @@ table.sot-grid .sot-q { text-align: left; }
 .sot-print-head { display: none; }
 .sot-sign th, .sot-sign td { border: 1px solid #000; width: 22mm; text-align: center; font-size: 11px; }
 .sot-sign td { height: 14mm; }
-.sot-month-risk { margin-top: 14px; break-inside: avoid; }
-.sot-month-risk h3 { margin: 0 0 6px; font-size: 14px; }
+.sot-month-risk { margin-top: 10px; break-inside: avoid; }
 .sot-month-risk .sot-sign { border-collapse: collapse; }
-.sot-month-risk .sot-sign td { height: auto; padding: 4px; }
+.sot-month-risk .sot-sign th, .sot-month-risk .sot-sign td { height: auto; padding: 2px 8px; white-space: nowrap; }
 @media (max-width: 1199px) { .sot-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 @media (max-width: 833px) {
   .sot-cols, .sot-ba { grid-template-columns: minmax(0, 1fr); }
@@ -1599,4 +1598,5 @@ table.sot-grid .sot-q { text-align: left; }
   .sot-grid thead tr + tr th { height: 13mm; }
   .table-scroll { overflow: visible; }
   .sot-risk { break-inside: avoid; }
+  .sot-month-risk { margin-top: 2mm; }
 }

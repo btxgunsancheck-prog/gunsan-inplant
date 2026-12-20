@@ -266,8 +266,9 @@
       const risks = ledger.items.filter((x) => x.date.slice(0, 7) === d.ym);
       const by = (p) => risks.filter((x) => x.progress === p).length;
       const counts = [['개선발굴', risks.length], ['개선완료', by('완료')], ['개선잔여', by('진행중')], ['개선보류', by('보류')]];
-      const riskTable = h('div', { class: 'sot-month-risk' }, h('h3', null, '위험요소 현황 (직원 + 관리자)'),
-        h('table', { class: 'sot-sign' }, h('tr', null, counts.map(([label]) => h('th', null, label))), h('tr', null, counts.map(([, n]) => h('td', null, n + '건')))));
+      /* 인쇄가 A4 한 장을 넘지 않도록 한 줄로 둔다. */
+      const riskTable = h('div', { class: 'sot-month-risk table-scroll' }, h('table', { class: 'sot-sign' }, h('tr', null,
+        h('th', null, '위험요소 현황 (직원+관리자)'), counts.map(([label, n]) => [h('th', null, label), h('td', null, n + '건')]))));
       const days = d.days.filter((x) => x.work || x.done);
       const total = (v) => days.map((x) => (x.done ? String(Object.values(x.results).filter((r) => r === v).length) : ''));
       const table = h('table', { class: 'data sot-grid' },
