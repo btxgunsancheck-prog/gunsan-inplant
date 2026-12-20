@@ -1593,8 +1593,8 @@ table.sot-grid .sot-q { text-align: left; }
   .sot-grid { width: 100%; font-size: 7.5pt; }
   .sot-grid th, .sot-grid td { padding: 0 1px; line-height: 1.25; }
   .sot-grid .sot-q { min-width: 0; }
-  /* A4 가로 한 장을 채우는 행 높이(2026-12-20) */
-  .sot-grid tbody td { height: 4.6mm; }
+  /* A4 가로 한 장에 아래 위험요소 줄까지 들어가는 행 높이(2026-12-20). 4.4mm 이하여야 한 장이며 4.2mm는 여유를 둔 값 */
+  .sot-grid tbody td { height: 4.2mm; }
   .sot-grid thead tr + tr th { height: 13mm; }
   .table-scroll { overflow: visible; }
   .sot-risk { break-inside: avoid; }
