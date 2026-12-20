@@ -423,7 +423,7 @@ const KpiData = (() => {
       const paint = () => {
         tabs.replaceChildren(...Object.keys(TABS).map((k) => h('button', { class: 'tab' + (k === tab ? ' on' : ''), type: 'button', onclick: () => { tab = k; paint(); } }, TABS[k])));
         const items = METRICS.filter((m) => m.tab === tab && !m.teamOnly);
-        riskLink.hidden = tab !== 'S' || UI.has('GUEST');
+        riskLink.hidden = tab !== 'S' || !App.home.sotView;
         grid.replaceChildren(...(items.length ? items.map((m) => metricCard(T, dept, params.team, m)) : [h('p', { class: 'sub center' }, 'Cost 지표는 팀 전체 현황에서 확인합니다.')]));
       };
       const deptTabs = d.depts.filter((x) => /^물류[1-4]직$/.test(x));
