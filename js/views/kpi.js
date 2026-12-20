@@ -12,6 +12,7 @@
   const writeCodes = () => CODES.filter(([c]) => c !== 'Q3' && c !== 'C1' && (c !== 'S1' || canS1()) && (c !== 'D1' || canD1()));
   const DEPTS = ['물류1직', '물류2직', '물류3직', '물류4직'];
   const opt = (code, key) => ((App.home.options || {})[code] || {})[key] || [];
+  const CP_CATS = ['업무개선', '장비/설비', '안전', '기타'];
   const LABELS = {
     process: '공정(작업장)', counter: '대책', owner: '담당자', targetDate: '개선목표일', doneDate: '완료일', progress: '현황', note: '비고',
     kind: '구분', finder: '발굴자', effect: '기대효과', judge: '직장 판정', item: '항목', category: '구분', partNo: '품번', vendor: '업체명', product: '품목', proposer: '제안자', period: '활동기간', amount: '효과금액(백만원)', qual: '정성적 효과', quant: '정량적 효과'
@@ -32,7 +33,15 @@
       case 'S2': return [text('finder', '발굴자', App.user.name)];
       case 'Q2': return [sel('item', '항목', opt('Q2', '항목')), text('partNo', '품번'), text('vendor', '업체명')];
       case 'Q3': return [sel('kind', '개선/보수', opt('Q3', '구분')), text('product', '품목'), sel('category', '분류', opt('Q3', '분류')), text('proposer', '제안자')];
-      case 'CP': return [];
+      case 'CP': {
+        /* 분류는 고르는 버튼, 값은 숨은 입력칸에 둔다(임시 저장·전송이 다른 칸과 같게). */
+        const hidden = h('input', { type: 'hidden', name: 'category', value: CP_CATS.includes(v.category) ? v.category : '' });
+        const box = h('div', { class: 'chips-pick', role: 'radiogroup', 'aria-label': '분류' });
+        const paint = () => box.replaceChildren(...CP_CATS.map((c) => h('button', { type: 'button', class: 'pick' + (c === hidden.value ? ' on' : ''), role: 'radio', 'aria-checked': String(c === hidden.value),
+          onclick: () => { hidden.value = c; paint(); hidden.dispatchEvent(new Event('change', { bubbles: true })); } }, c)));
+        paint();
+        return [h('div', { class: 'field' }, h('span', { class: 'field-label' }, '분류'), box, hidden)];
+      }
       default: return [sel('category', '분류', opt('C1', '분류')), text('period', '활동기간'),
         UI.field('효과금액(백만원)', h('input', { name: 'amount', inputmode: 'decimal', value: v.amount || '' }))];
     }
@@ -104,6 +113,7 @@
         h('div', { class: 'submit-bar' }, submit), progress);
       form.onsubmit = async (e) => {
         e.preventDefault();
+        if (code === 'CP' && !form.elements.category.value) { UI.toast('분류를 골라 주세요.', true); return; }
         submit.disabled = true;
         let photos = null;
         let left = [];
@@ -441,7 +451,7 @@
           h('span', { class: 'tag' }, item.code + ' ' + nameOf(item.code)),
           h('span', { class: 'sub' }, item.dept + ' · ' + item.date + ' · ' + item.author)),
         h('p', { class: 'pre card-issue' }, d.issue),
-        facts.length ? h('dl', { class: 'facts' }, facts.map((k) => [h('dt', null, LABELS[k]), h('dd', null, d[k])])) : null,
+        facts.length ? h('dl', { class: 'facts' }, facts.map((k) => [h('dt', null, k === 'category' && item.code === 'CP' ? '분류' : LABELS[k]), h('dd', null, d[k])])) : null,
         photosOf(item, 'issue', item.issuePhotos, item.issueCount),
         photosOf(item, 'counter', item.counterPhotos, item.counterCount),
         form, counter.el,
