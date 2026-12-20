@@ -1580,6 +1580,7 @@ table.sot-grid .sot-q { text-align: left; }
 .sot-print-head { display: none; }
 .sot-sign th, .sot-sign td { border: 1px solid #000; width: 22mm; text-align: center; font-size: 11px; }
 .sot-sign td { height: 14mm; }
+.sot-signbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 14px; margin-bottom: 10px; border-radius: 12px; background: var(--bg-alt); }
 .sot-month-risk { margin-top: 10px; break-inside: avoid; }
 .sot-month-risk .sot-sign { border-collapse: collapse; }
 .sot-month-risk .sot-sign th, .sot-month-risk .sot-sign td { height: auto; padding: 2px 8px; white-space: nowrap; }

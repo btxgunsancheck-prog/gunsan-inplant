@@ -15,6 +15,8 @@
   GROUPS.forEach(([g, list], gi) => list.forEach((text, i) => ITEMS.push({ id: (gi + 1) + '-' + (i + 1), group: g, gi, text })));
   const MARK = { O: '○', X: 'X', NA: 'N/A' };
   const PEOPLE = ['물류1직', '물류2직', '물류3직', '물류4직', '공장', '팀장'];
+  /* 순번 설정에만 있는 월 집계 결재·보고 담당 */
+  const SIGNERS = ['부서장', '보고담당'];
   const slotName = (s) => (/^물류[1-4]직$/.test(s) ? s.replace('물류', '') + '장' : s);
   const WEEK = '일월화수목금토';
   const dayLabel = (d) => Number(d.slice(5, 7)) + '/' + Number(d.slice(8)) + '(' + WEEK[new Date(d + 'T00:00:00Z').getUTCDay()] + ')';
@@ -166,11 +168,11 @@
       if (d.canAdmin) {
         const start = h('input', { type: 'date', value: d.start, 'aria-label': '점검 시작일' });
         const inputs = {};
-        const rows = PEOPLE.map((s) => { inputs[s] = h('input', { value: d.people[s] ? d.people[s].empNo : '', placeholder: '사번', 'aria-label': slotName(s) + ' 사번' }); return UI.field(slotName(s) + (d.people[s] ? ' · ' + d.people[s].name : ' · 없음'), inputs[s]); });
+        const rows = PEOPLE.concat(SIGNERS).map((s) => { inputs[s] = h('input', { value: d.people[s] ? d.people[s].empNo : '', placeholder: '사번', 'aria-label': slotName(s) + ' 사번' }); return UI.field(slotName(s) + (d.people[s] ? ' · ' + d.people[s].name : ' · 없음'), inputs[s]); });
         config = h('details', { class: 'optional' }, h('summary', null, '점검 순번 설정'), UI.field('시작일(이 날이 1직장 순번)', start), h('div', { class: 'sot-config' }, rows),
           h('button', { type: 'button', class: 'btn', onclick: async () => {
             const people = {};
-            PEOPLE.forEach((s) => { people[s] = inputs[s].value.trim(); });
+            PEOPLE.concat(SIGNERS).forEach((s) => { people[s] = inputs[s].value.trim(); });
             try { await Api.call('sotConfigSave', { start: start.value, people }); UI.toast('저장했습니다.'); load(); } catch (e) { UI.toast(e.message, true); }
           } }, '저장'));
       }
@@ -251,9 +253,9 @@
   });
 
   /* ---------- 월 집계(결재용) ---------- */
-  Router.add('/sot/month', (params, app, alive) => {
+  const monthView = (params, app, alive) => {
     if (denied(app)) return;
-    let ym = '';
+    let ym = /^\d{4}-\d{2}$/.test(params.ym || '') ? params.ym : '';
     const load = async () => {
       app.replaceChildren(UI.skeleton(8));
       let d, ledger;
@@ -278,11 +280,30 @@
         h('tbody', null, ITEMS.map((it) => h('tr', null, h('td', null, it.id), h('td', { class: 'sot-q' }, it.text), days.map((x) => h('td', { class: x.done && x.results[it.id] === 'X' ? 'sot-bad' : '' }, x.done ? MARK[x.results[it.id]] : '')))),
           [['O', '○ 합계'], ['X', 'X 합계'], ['NA', 'N/A 합계']].map(([v, label]) => h('tr', { class: 'sot-total' }, h('td', null, ''), h('td', { class: 'sot-q' }, label), total(v).map((n) => h('td', null, n))))));
       const month = h('input', { type: 'month', value: d.ym, 'aria-label': '집계 월', onchange: (e) => { ym = e.target.value; load(); } });
-      page(app, '/month', '날짜별 점검 결과', h('div', { class: 'toolbar no-print' }, month, h('button', { type: 'button', class: 'btn ghost', onclick: () => window.print() }, '인쇄')),
+      /* 결재: 공장 → 팀장 → 부서장. 자기 차례에만 버튼이 보인다. */
+      const sign = d.sign;
+      const act = async (kind) => {
+        try {
+          await Api.call('sotSign', { ym: d.ym, act: kind });
+          if (kind !== 'report') UI.toast(kind === 'cancel' ? '결재를 취소했습니다.' : '결재했습니다.');
+          App.refreshInit();
+          if (kind !== 'report') load();
+        } catch (e) { UI.toast(e.message, true); }
+      };
+      const print = () => { window.print(); if (sign.canReport) act('report'); };
+      const signBar = h('div', { class: 'sot-signbar no-print' },
+        h('span', null, sign.steps.map((s) => s.step + ' ' + (s.name || '미지정') + (s.at ? ' (결재 ' + s.at.slice(5, 10) + ')' : '')).join(' → ')),
+        sign.canSign ? h('button', { type: 'button', class: 'btn', onclick: () => { if (confirm(d.ym + ' 월 집계를 결재할까요?')) act('sign'); } }, '결재') : null,
+        sign.canCancel ? h('button', { type: 'button', class: 'btn ghost', onclick: () => { if (confirm('마지막 결재를 취소할까요?')) act('cancel'); } }, '결재 취소') : null,
+        !sign.open && !sign.done ? h('span', { class: 'sub' }, '결재는 그 달이 끝난 뒤에 할 수 있습니다.') : null,
+        sign.done ? h('span', { class: 'sub' }, '결재 완료') : null);
+      page(app, '/month', '날짜별 점검 결과', h('div', { class: 'toolbar no-print' }, month, h('button', { type: 'button', class: 'btn ghost', onclick: print }, '인쇄')), signBar,
         h('div', { class: 'sot-print-head' }, h('h2', null, d.ym.slice(0, 4) + '년 ' + Number(d.ym.slice(5)) + '월 현장 안전순찰 일지 (SOT)'),
-          h('table', { class: 'sot-sign' }, h('tr', null, h('th', null, '공장'), h('th', null, '팀장'), h('th', null, '부서장')), h('tr', null, h('td'), h('td'), h('td')))),
+          h('table', { class: 'sot-sign' }, h('tr', null, h('th', null, '공장'), h('th', null, '팀장'), h('th', null, '부서장')), h('tr', null, sign.steps.map((s) => h('td', null, s.at ? [h('strong', null, s.name), h('br'), s.at.slice(0, 10)] : null))))),
         h('div', { class: 'table-scroll' }, table), riskTable);
     };
     load();
-  });
+  };
+  Router.add('/sot/month', monthView);
+  Router.add('/sot/month/:ym', monthView);
 })();

@@ -100,6 +100,8 @@ Router.add('/', (params, app) => {
   const tasks = [];
   /* 남은 일만 보여 준다: 완료·0건은 만들지 않는다(2026-12-15). */
   const task = (href, label, value, hot) => (hot ? h('a', { class: 'task', href }, h('span', null, label), h('strong', { class: 'hot' }, value)) : null);
+  (home.sotSign || []).forEach((s) => tasks.push(task('#/sot/month/' + s.ym, 'SOT ' + Number(s.ym.slice(5)) + '월 집계 ' + (s.report ? '저장(안전보건관리 현황보고용)' : '결재'), '대기', true)));
+  if (home.qrSign) tasks.push(task('#/qr', 'QR장비점검 ' + Number(home.qrSign.ym.slice(5)) + '월 ' + (home.qrSign.report ? '집계 저장(안전보건관리 현황보고용)' : '월결재'), home.qrSign.report ? '대기' : home.qrSign.units.join(', '), true));
   if (home.sot) tasks.push(task('#/sot', '오늘 SOT 안전점검', home.sot.done ? '완료' : '미점검', !home.sot.done));
   if (home.kpiMissing && UI.has('ADMIN')) tasks.push(task('#/admin/data', home.kpiMissing + '년 KPI 파일 만들기', '필요', true));
   if (u.perms.some((p) => p.startsWith('KPI_CHECK:'))) tasks.push(task('#/kpi/pending', 'KPI 확인 대기', (home.pending || 0) + '건', home.pending > 0));
