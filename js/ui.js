@@ -230,7 +230,8 @@ const UI = {
     btn.disabled = true;
     btn.textContent = '받는 중';
     try {
-      const parts = Math.max(1, Math.ceil(it.size / PART));
+      /* 나눠 올린 큰 영상(it.parts)은 올린 조각 수 그대로 받는다. */
+      const parts = it.parts || Math.max(1, Math.ceil(it.size / PART));
       let done = 0;
       const got = await Promise.all(Array.from({ length: parts }, (_, i) => Api.call('libraryFile', { id: it.id, part: i, parts }).then((r) => {
         done++;
