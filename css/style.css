@@ -1575,6 +1575,8 @@ a.seg-btn { text-decoration: none; }
 .sot-grid .sot-q { text-align: left; min-width: 240px; }
 .sot-grid .sot-who { writing-mode: vertical-rl; font-weight: 400; }
 .sot-grid .sot-bad { color: var(--bad); font-weight: 700; }
+table.sot-grid th, table.sot-grid td { text-align: center; }
+table.sot-grid .sot-q { text-align: left; }
 .sot-print-head { display: none; }
 .sot-sign th, .sot-sign td { border: 1px solid #000; width: 22mm; text-align: center; font-size: 11px; }
 .sot-sign td { height: 14mm; }
@@ -1592,6 +1594,9 @@ a.seg-btn { text-decoration: none; }
   .sot-grid { width: 100%; font-size: 7.5pt; }
   .sot-grid th, .sot-grid td { padding: 0 1px; line-height: 1.25; }
   .sot-grid .sot-q { min-width: 0; }
+  /* A4 가로 한 장을 채우는 행 높이(2026-12-20) */
+  .sot-grid tbody td { height: 4.6mm; }
+  .sot-grid thead tr + tr th { height: 13mm; }
   .table-scroll { overflow: visible; }
   .sot-risk { break-inside: avoid; }
 }

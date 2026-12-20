@@ -279,7 +279,7 @@
       const month = h('input', { type: 'month', value: d.ym, 'aria-label': '집계 월', onchange: (e) => { ym = e.target.value; load(); } });
       page(app, '/month', '날짜별 점검 결과', h('div', { class: 'toolbar no-print' }, month, h('button', { type: 'button', class: 'btn ghost', onclick: () => window.print() }, '인쇄')),
         h('div', { class: 'sot-print-head' }, h('h2', null, d.ym.slice(0, 4) + '년 ' + Number(d.ym.slice(5)) + '월 현장 안전순찰 일지 (SOT)'),
-          h('table', { class: 'sot-sign' }, h('tr', null, h('th', null, '작성'), h('th', null, '검토'), h('th', null, '승인')), h('tr', null, h('td'), h('td'), h('td')))),
+          h('table', { class: 'sot-sign' }, h('tr', null, h('th', null, '공장'), h('th', null, '팀장'), h('th', null, '부서장')), h('tr', null, h('td'), h('td'), h('td')))),
         h('div', { class: 'table-scroll' }, table), riskTable);
     };
     load();
