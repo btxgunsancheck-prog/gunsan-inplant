@@ -14,7 +14,7 @@
   const opt = (code, key) => ((App.home.options || {})[code] || {})[key] || [];
   const CP_CATS = ['업무개선', '장비/설비', '안전', '기타'];
   const LABELS = {
-    process: '공정(작업장)', counter: '대책', owner: '담당자', targetDate: '개선목표일', doneDate: '완료일', progress: '현황', note: '비고',
+    process: '공정(작업장)', counter: '대책', owner: '담당자', targetDate: '개선목표일', doneDate: '완료일', progress: '현황', note: '비고', cost: '비용',
     kind: '구분', finder: '발굴자', effect: '기대효과', judge: '직장 판정', item: '항목', category: '구분', partNo: '품번', vendor: '업체명', product: '품목', proposer: '제안자', period: '활동기간', amount: '효과금액(백만원)', qual: '정성적 효과', quant: '정량적 효과'
   };
 

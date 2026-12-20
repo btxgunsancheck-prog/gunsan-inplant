@@ -1531,3 +1531,67 @@ html { min-height: 100%; background: #F2F3F5; }
 .bulk-bar { display: flex; justify-content: flex-end; margin: 0 0 10px; }
 .btn.danger { color: var(--bad); border-color: var(--bad); }
 .btn.danger:disabled { color: var(--text-sub); border-color: var(--line); }
+
+/* SOT 현장 안전점검(2026-12-20) */
+a.seg-btn { text-decoration: none; }
+.sot-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin: 12px 0; }
+.sot-duty { display: flex; flex-direction: column; gap: 2px; padding: 14px 18px; border-radius: 14px; background: var(--bg-alt); }
+.sot-duty.mine { background: #e8eefc; box-shadow: inset 4px 0 0 var(--accent); }
+.sot-page { padding-top: 12px; }
+.sot-top { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.sot-top h1 { margin: 0; font-size: 24px; }
+.sot-top .lib-tabs { margin: 0 0 0 auto; }
+.sot-page .sot-head { margin: 8px 0 0; }
+.sot-page .sot-duty { flex-direction: row; gap: 12px; padding: 8px 16px; align-items: baseline; }
+.sot-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; align-items: start; }
+.sot-group h3 { margin: 10px 0 2px; font-size: 14px; color: var(--accent); }
+.sot-item { border-bottom: 1px solid var(--line); }
+.sot-line { display: flex; gap: 6px; align-items: center; padding: 3px 0; }
+.sot-no { flex: none; width: 24px; font-size: 12px; color: var(--text-sub); }
+.sot-text { flex: 1; font-size: 13px; line-height: 1.35; word-break: keep-all; }
+.sot-marks { display: flex; flex: none; gap: 4px; }
+.sot-mark { min-width: 36px; height: 30px; padding: 0 4px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 13px; cursor: pointer; }
+.sot-mark.on { color: #fff; border-color: transparent; background: var(--good); }
+.sot-mark.m-X.on { background: var(--bad); }
+.sot-mark.m-NA.on { background: #6e6e73; }
+.sot-result { flex: none; min-width: 34px; text-align: center; font-weight: 700; }
+.sot-result.r-X { color: var(--bad); }
+.sot-issue { display: grid; gap: 8px; margin: 6px 0 10px; padding: 12px; border: 1px solid var(--bad); border-radius: 12px; background: #fff8f7; }
+.sot-issue[hidden], .sot-done[hidden] { display: none; }
+.sot-issue-head { display: flex; justify-content: space-between; align-items: center; }
+.sot-done, .sot-edit { display: grid; gap: 8px; }
+.sot-form .submit-bar { background: #fff; padding: 8px 0; }
+.sot-form > input, .sot-form > textarea { margin-bottom: 8px; }
+.sot-config { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.sot-roster tr.today { background: #e8eefc; }
+.sot-x { margin-left: 4px; border: 0; background: none; cursor: pointer; }
+.table-scroll { overflow-x: auto; }
+.sot-sum th, .sot-sum td { padding: 6px; text-align: center; }
+.sot-list { display: grid; gap: 12px; margin-top: 14px; }
+.sot-ba { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.sot-ba h4 { margin: 4px 0; }
+.sot-grid { font-size: 11px; }
+.sot-grid th, .sot-grid td { padding: 2px 3px; text-align: center; border: 1px solid var(--line); }
+.sot-grid .sot-q { text-align: left; min-width: 240px; }
+.sot-grid .sot-who { writing-mode: vertical-rl; font-weight: 400; }
+.sot-grid .sot-bad { color: var(--bad); font-weight: 700; }
+.sot-print-head { display: none; }
+.sot-sign th, .sot-sign td { border: 1px solid #000; width: 22mm; text-align: center; font-size: 11px; }
+.sot-sign td { height: 14mm; }
+.sot-month-risk { margin-top: 14px; break-inside: avoid; }
+.sot-month-risk h3 { margin: 0 0 6px; font-size: 14px; }
+.sot-month-risk .sot-sign { border-collapse: collapse; }
+.sot-month-risk .sot-sign td { height: auto; padding: 4px; }
+@media (max-width: 1199px) { .sot-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 833px) {
+  .sot-cols, .sot-ba { grid-template-columns: minmax(0, 1fr); }
+  .sot-mark { min-width: 46px; height: 40px; }
+}
+@media print {
+  .sot-print-head { display: flex; justify-content: space-between; align-items: flex-end; }
+  .sot-grid { width: 100%; font-size: 7.5pt; }
+  .sot-grid th, .sot-grid td { padding: 0 1px; line-height: 1.25; }
+  .sot-grid .sot-q { min-width: 0; }
+  .table-scroll { overflow: visible; }
+  .sot-risk { break-inside: avoid; }
+}

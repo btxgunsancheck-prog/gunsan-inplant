@@ -55,6 +55,7 @@ const Nav = (() => {
     if (u.perms.some((p) => p.startsWith('KPI_CHECK:'))) quick.push(link('확인 대기', '#/kpi/pending'));
     if (!UI.has('VIEW_EXEC') && (UI.has('KPI_MANAGER') || u.perms.some((p) => p.startsWith('KPI_CHECK:')))) quick.push(link('월 입력(직장)', '#/kpi/monthly'));
     if (viewAll) quick.push(link('미팅용 보기', '#/kpi/meeting'));
+    if (!UI.has('GUEST')) quick.push(link('위험요소 진도관리', '#/sot/ledger'));
     /* 관리자 직급은 실적 업로드(관제)에서 개선사항만 등록한다 */
     if (UI.isUploader() || UI.canWriteBest()) quick.push(link('실적 업로드(관제)', '#/kpi/upload'));
     if (UI.hasAny(['UPLOAD_ABNORMAL', 'UPLOAD_INVENTORY', 'ADMIN', 'VIEW_EXEC'])) quick.push(link('업로드 이력', '#/kpi/upload'));
@@ -74,7 +75,7 @@ const Nav = (() => {
     const list = [
       { key: 'news', label: '소식', first: [link('공지사항', '#/board/notice'), link('업무 게시판', '#/board/work'), link('생산계획', '#/plan')],
         groups: [{ title: '바로가기', links: boardQuick }, { title: '최신 공지', links: notices }] },
-      { key: 'field', label: '현장 업무', first: [link('QR장비점검', '#/qr'), link('팔레트 실적', '#/pallet'), link('작업표준서', '#/library?cat=' + encodeURIComponent('작업표준서'))],
+      { key: 'field', label: '현장 업무', first: [link('QR장비점검', '#/qr'), ...(UI.has('GUEST') ? [] : [link('SOT 안전점검', '#/sot')]), link('팔레트 실적', '#/pallet'), link('작업표준서', '#/library?cat=' + encodeURIComponent('작업표준서'))],
         groups: [{ title: '바로가기', links: fieldQuick }] },
       { key: 'kpi', label: 'KPI', first: kpiFirst, groups: [{ title: '바로가기', links: quick }, { title: '이번 달 내 직', links: myKpi() }] },
       { key: 'join', label: '참여', first: join, groups: [] },

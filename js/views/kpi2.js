@@ -413,6 +413,7 @@ const KpiData = (() => {
     let tab = 'S';
     const tabs = h('div', { class: 'tabs center-tabs' });
     const grid = h('div', { class: 'metric-grid' });
+    const riskLink = h('p', { class: 'no-print' }, h('a', { class: 'btn ghost', href: '#/sot/ledger' }, '위험요소 진도관리'));
     const draw = (d) => {
       if (!d.depts.includes(dept)) { body.replaceChildren(h('p', { class: 'sub center' }, '이 직의 KPI를 볼 권한이 없습니다.')); return; }
       destroyCharts();
@@ -422,6 +423,7 @@ const KpiData = (() => {
       const paint = () => {
         tabs.replaceChildren(...Object.keys(TABS).map((k) => h('button', { class: 'tab' + (k === tab ? ' on' : ''), type: 'button', onclick: () => { tab = k; paint(); } }, TABS[k])));
         const items = METRICS.filter((m) => m.tab === tab && !m.teamOnly);
+        riskLink.hidden = tab !== 'S' || UI.has('GUEST');
         grid.replaceChildren(...(items.length ? items.map((m) => metricCard(T, dept, params.team, m)) : [h('p', { class: 'sub center' }, 'Cost 지표는 팀 전체 현황에서 확인합니다.')]));
       };
       const deptTabs = d.depts.filter((x) => /^물류[1-4]직$/.test(x));
@@ -438,7 +440,7 @@ const KpiData = (() => {
           h('div', { class: 'panel-grid' },
             h('div', { class: 'panel' }, UI.cardHead('chart', '월별 달성 비율 추이'), trend),
             h('div', { class: 'panel' }, UI.cardHead('list', mon + '월 항목별 달성 비율'), tabBars(T, dept))),
-          h('h2', { class: 'block-h' }, '지표별 실적 (' + mon + '월)'), tabs, grid);
+          h('h2', { class: 'block-h' }, '지표별 실적 (' + mon + '월)'), tabs, grid, riskLink);
         trendChart(trend, T, dept);
       };
       fill(body,
