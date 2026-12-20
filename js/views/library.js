@@ -6,9 +6,9 @@
   const TIS = '작업표준서';
   const MAX = 10 * 1048576;
   const NEW_DAYS = 7;
-  const ACCEPT = '.pdf,.xlsx,.xlsm,.xls,.xlsb,.docx,.doc,.hwp,.hwpx,.pptx,.ppt,.jpg,.jpeg,.png';
-  const TYPES_TEXT = 'PDF, 엑셀, 워드, 한글, 파워포인트, 사진(jpg·png)';
-  const overMsg = (f) => '파일이 10MB를 넘습니다(지금 ' + UI.size(f.size) + '). PDF로 저장하거나 사진 크기를 줄여 10MB 이하로 다시 올려 주세요.';
+  const ACCEPT = '.pdf,.xlsx,.xlsm,.xls,.xlsb,.docx,.doc,.hwp,.hwpx,.pptx,.ppt,.jpg,.jpeg,.png,.mp4,.m4v,.mov,.webm,.avi';
+  const TYPES_TEXT = 'PDF, 엑셀, 워드, 한글, 파워포인트, 사진(jpg·png), 영상(mp4·mov)';
+  const overMsg = (f) => '파일이 10MB를 넘습니다(지금 ' + UI.size(f.size) + '). ' + (/\.(mp4|m4v|mov|webm|avi)$/i.test(f.name) ? '영상은 짧게 자르거나 화질을 낮춰' : 'PDF로 저장하거나 사진 크기를 줄여') + ' 10MB 이하로 다시 올려 주세요.';
 
   /* 일반 자료 올리기(작업표준서 외) */
   function generalUpload(cats, onDone) {
