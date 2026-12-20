@@ -7,7 +7,7 @@
       const mine = App.user.dept;
       const groups = d.groups.slice().sort((a, b) => (b.dept === mine) - (a.dept === mine));
       const open = (url) => h('a', { class: 'qr-item', href: url, target: '_blank', rel: 'noopener noreferrer' });
-      /* 2026-11-22: 관리자(직장·공장·팀장·사업부장)는 사이트 로그인으로 QR장비점검에 자동 로그인한다.
+      /* 2026-11-22: 관리자(직장·공장·팀장·과장·사업부장)는 사이트 로그인으로 QR장비점검에 자동 로그인한다.
          서버가 일회용 표(2분)를 붙인 주소를 주고, 대상이 아니면 일반 로그인 주소를 준다. 팝업 차단을 피하려고 창을 먼저 연다. */
       const openAdmin = h('button', { class: 'btn', type: 'button', onclick: async () => {
         const win = window.open('about:blank', '_blank');
@@ -22,7 +22,7 @@
       } }, 'QR장비점검 열기');
       fill(body,
         d.admin ? h('div', { class: 'qr-admin' },
-          h('div', null, h('strong', null, '관리자 화면'), h('p', { class: 'sub' }, '직장·공장·팀장·사업부장은 사이트 로그인으로 바로 들어갑니다(PIN 입력 없음). 처음 한 번은 QR장비점검에서 PIN을 등록해 두어야 합니다.')),
+          h('div', null, h('strong', null, '관리자 화면'), h('p', { class: 'sub' }, '직장·공장·팀장·과장·사업부장은 사이트 로그인으로 바로 들어갑니다(PIN 입력 없음). 직장·공장·팀장·사업부장은 처음 한 번 QR장비점검에서 PIN을 등록해 두어야 합니다.')),
           openAdmin) : null,
         groups.length ? groups.map((g) => h('div', { class: 'qr-group' },
           h('h2', { class: 'block-h' }, g.group + ' ', h('span', { class: 'sub' }, g.dept + ' 담당 · ' + g.items.length + '대')),
