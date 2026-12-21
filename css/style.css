@@ -1567,6 +1567,12 @@ a.seg-btn { text-decoration: none; }
 .sot-x { margin-left: 4px; border: 0; background: none; cursor: pointer; }
 .table-scroll { overflow-x: auto; }
 .sot-sum th, .sot-sum td { padding: 6px; text-align: center; }
+.sot-charts { display: grid; grid-template-columns: 200px minmax(240px, 300px) 1fr; gap: 20px; align-items: start; margin: 18px 0 22px; }
+.sot-charts h3 { font-size: 15px; margin: 0 0 8px; text-align: center; }
+.sot-chart-sum th, .sot-chart-sum td { padding: 8px; text-align: center; }
+.sot-chart-box { position: relative; height: 260px; }
+@media (max-width: 900px) { .sot-charts { grid-template-columns: 1fr; } }
+@media print { .sot-charts { grid-template-columns: 170px 240px 1fr; break-inside: avoid; } .sot-chart-box { height: 200px; } }
 .sot-list { display: grid; gap: 12px; margin-top: 14px; }
 .sot-ba { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .sot-ba h4 { margin: 4px 0; }

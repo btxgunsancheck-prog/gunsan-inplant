@@ -203,6 +203,32 @@
         h('thead', null, h('tr', null, h('th', null, '구분'), months.map((m, i) => h('th', null, (i + 1) + '월')), h('th', null, '합계'))),
         h('tbody', null, [['개선발굴', '발굴'], ['개선완료', '완료'], ['개선잔여', '잔여'], ['개선보류', '보류']].map(([label, key]) => h('tr', null, h('th', null, label),
           months.map((m) => h('td', null, String(count(d.items.filter((x) => x.date.slice(0, 7) === m), key)))), h('td', null, h('strong', null, String(count(d.items, key)))))))));
+      /* 진도관리 차트(2026-12-21): 총건수 표 · 누적 진행률 원 · 월별 막대. 월별 막대는 UI.chartLook 공통 모양. */
+      const monthly = months.map((m) => d.items.filter((x) => x.date.slice(0, 7) === m));
+      const total = d.items.length, done = count(d.items, '완료'), left = count(d.items, '잔여'), hold = count(d.items, '보류');
+      const pct = (n) => (total ? Math.round((n / total) * 100) : 0) + '%';
+      const pieCanvas = h('canvas', { 'aria-label': '개선 누적 진행률' });
+      const barCanvas = h('canvas', { 'aria-label': '월별 개선 현황' });
+      const charts = h('section', { class: 'sot-charts' },
+        h('div', { class: 'sot-chart-sum' }, h('h3', null, '개선 현황'), h('table', { class: 'data' }, h('tbody', null,
+          [['총건수', total], ['완료', done], ['잔여', left], ['보류', hold]].map(([l, n]) => h('tr', null, h('th', null, l), h('td', null, String(n))))))),
+        h('div', { class: 'sot-chart-pie' }, h('h3', null, '개선 누적진행율'), h('div', { class: 'sot-chart-box' }, pieCanvas)),
+        h('div', { class: 'sot-chart-bar' }, h('h3', null, '월별 개선 현황'), h('div', { class: 'sot-chart-box' }, barCanvas)));
+      const drawCharts = () => {
+        const colors = { 발굴: '#f2c200', 완료: '#2f5fc4', 잔여: '#ed7d31', 보류: '#d92b2b' };
+        if (window.__sotPie) window.__sotPie.destroy();
+        if (window.__sotBar) window.__sotBar.destroy();
+        window.__sotPie = new window.Chart(pieCanvas, { type: 'doughnut', data: { labels: [['완료', done], ['잔여', left], ['보류', hold]].map(([l, n]) => l + ' ' + n + '건 (' + pct(n) + ')'),
+          datasets: [{ data: [done, left, hold], backgroundColor: [colors.완료, colors.잔여, colors.보류], borderColor: '#fff', borderWidth: 2 }] },
+        options: { maintainAspectRatio: false, cutout: '45%', plugins: { legend: { position: 'bottom' } } } });
+        window.__sotBar = new window.Chart(barCanvas, UI.chartLook({ type: 'bar', data: { labels: months.map((m, i) => (i + 1) + '월'), datasets: [['개선발굴', '발굴'], ['개선완료', '완료'], ['개선잔여', '잔여'], ['개선보류', '보류']].map(([label, key]) => ({
+          label, data: monthly.map((list) => count(list, key)), backgroundColor: colors[key], borderRadius: 4, maxBarThickness: 18 })) },
+        options: { maintainAspectRatio: false, scales: { x: { ticks: { maxRotation: 0, autoSkip: false, font: { size: 11 } } } }, plugins: { legend: { position: 'top', align: 'end' } } } }));
+      };
+      const loadLib = () => (window.Chart ? Promise.resolve() : new Promise((ok, no) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'; s.onload = ok; s.onerror = no; document.head.append(s);
+      }));
       const list = h('div', { class: 'sot-list' });
       const draw = () => {
         const items = d.items.filter((x) => !filter || x.progress === filter);
@@ -248,8 +274,9 @@
       };
       const yearSel = h('select', { 'aria-label': '연도', onchange: (e) => { year = e.target.value; load(); } }, (d.years && d.years.length ? d.years : [d.year]).map((y) => h('option', { value: y, selected: String(y) === d.year }, y + '년')));
       const statusSel = h('select', { 'aria-label': '상태', onchange: (e) => { filter = e.target.value; draw(); } }, [['', '전체 상태'], ['진행중', '잔여'], ['완료', '완료'], ['보류', '보류']].map(([v, l]) => h('option', { value: v, selected: v === filter }, l)));
-      page(app, '/ledger', '직원과 관리자가 발굴한 위험요소의 개선 현황', h('div', { class: 'toolbar no-print' }, yearSel, statusSel, h('button', { type: 'button', class: 'btn ghost', onclick: () => window.print() }, '인쇄')), summary, list);
+      page(app, '/ledger', '직원과 관리자가 발굴한 위험요소의 개선 현황', h('div', { class: 'toolbar no-print' }, yearSel, statusSel, h('button', { type: 'button', class: 'btn ghost', onclick: () => window.print() }, '인쇄')), summary, charts, list);
       draw();
+      loadLib().then(() => { if (alive()) drawCharts(); }).catch(() => UI.toast('차트를 불러오지 못했습니다.', true));
     };
     load();
   });
