@@ -54,8 +54,8 @@ Views.login = function () {
   const switchTo = (on) => { LOGIN_SIGNUP = on; Views.login(); };
   const sEmp = h('input', { name: 'empNo', placeholder: '사번을 입력하세요', autocomplete: 'username', autocapitalize: 'characters', spellcheck: 'false', required: true });
   const sCode = h('input', { name: 'code', placeholder: '안내받은 가입 코드', autocomplete: 'off', spellcheck: 'false', required: true });
-  const sPw = h('input', { name: 'password', type: 'password', placeholder: '6자 이상, 사번과 다르게', autocomplete: 'new-password', required: true, minlength: 6 });
-  const sPw2 = h('input', { name: 'password2', type: 'password', placeholder: '한 번 더 입력', autocomplete: 'new-password', required: true, minlength: 6 });
+  const sPw = h('input', { name: 'password', type: 'password', placeholder: '영문+숫자 10자 이상', autocomplete: 'new-password', required: true, minlength: 10 });
+  const sPw2 = h('input', { name: 'password2', type: 'password', placeholder: '한 번 더 입력', autocomplete: 'new-password', required: true, minlength: 10 });
   const sMsg = h('p', { class: 'form-error', role: 'alert' });
   const sBtn = h('button', { class: 'btn wide', type: 'submit' }, '가입하고 들어가기');
   const signupForm = h('form', { class: 'login-form signup-form', onsubmit: async (e) => {
@@ -150,10 +150,10 @@ Router.add('/account/password', (params, app) => {
   const forced = App.user.mustChange;
   const msg = h('p', { class: 'form-error', role: 'alert' });
   const cur = h('input', { type: 'password', autocomplete: 'current-password', required: true });
-  const next = h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: 6 });
-  const next2 = h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: 6 });
+  const next = h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: 10 });
+  const next2 = h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: 10 });
   const btn = h('button', { class: 'btn wide', type: 'submit' }, '변경');
-  app.replaceChildren(UI.hero('비밀번호 변경', forced ? '처음 로그인하셨습니다. 새 비밀번호를 정해 주세요.' : '6자 이상, 사번과 다르게 정해 주세요.'),
+  app.replaceChildren(UI.hero('비밀번호 변경', forced ? (App.user.forceStrong ? '보안을 위해 새 규칙으로 비밀번호를 바꿔야 합니다. 영문과 숫자를 섞어 10자 이상으로 정해 주세요.' : '처음 로그인하셨습니다. 새 비밀번호를 정해 주세요. 영문과 숫자를 섞어 10자 이상입니다.') : '영문과 숫자를 섞어 10자 이상, 사번과 다르게 정해 주세요.'),
     h('div', { class: 'section' }, h('form', { class: 'narrow', onsubmit: async (e) => {
       e.preventDefault();
       msg.textContent = '';
