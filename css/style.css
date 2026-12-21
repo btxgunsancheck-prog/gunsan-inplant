@@ -1572,7 +1572,7 @@ a.seg-btn { text-decoration: none; }
 .sot-chart-sum th, .sot-chart-sum td { padding: 8px; text-align: center; }
 .sot-chart-box { position: relative; height: 260px; }
 @media (max-width: 900px) { .sot-charts { grid-template-columns: 1fr; } }
-@media print { .sot-charts { grid-template-columns: 170px 240px 1fr; break-inside: avoid; } .sot-chart-box { height: 200px; } }
+@media print { .sot-sum { margin-bottom: 10mm; } .sot-charts { grid-template-columns: 170px 240px 1fr; break-inside: avoid; break-after: page; margin: 14mm 0 0; padding-bottom: 6mm; } .sot-chart-box { height: 210px; } .sot-chart-box canvas { width: 100% !important; height: 100% !important; } }
 .sot-list { display: grid; gap: 12px; margin-top: 14px; }
 .sot-ba { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .sot-ba h4 { margin: 4px 0; }
