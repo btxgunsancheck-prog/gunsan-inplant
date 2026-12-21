@@ -1046,7 +1046,7 @@ table.data select:not([multiple]) { padding-right: 30px; background-position: ri
 @media (max-width: 833px) { .lib-item { flex-wrap: wrap; } .lib-item .row-btns { width: 100%; } }
 
 /* 팔레트 실적 */
-.pal-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+.pal-sum { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
 .pal-stat { display: flex; flex-direction: column; padding: 12px 14px; border-radius: 12px; background: var(--bg-alt); }
 .pal-stat strong { font-size: 20px; }
 .pal-list { display: flex; flex-direction: column; gap: 14px; }
@@ -1607,3 +1607,34 @@ table.sot-grid .sot-q { text-align: left; }
   .sot-risk { break-inside: avoid; }
   .sot-month-risk { margin-top: 2mm; }
 }
+
+/* 팔레트 계약(2026-12-21) */
+.pal-contract { margin-top: 4px; }
+.pal-contract-box { margin: 14px 0; padding: 14px 16px; border: 1px dashed #c8d2ea; border-radius: 14px; background: #f8faff; }
+.pal-contract-box h4 { margin: 10px 0 4px; font-size: 14px; color: var(--accent); }
+.pal-line, .pal-span, .pal-trow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+.pal-line input[type=number] { width: 80px; }
+.pal-span input[type=number] { width: 64px; }
+.pal-trow { padding: 6px 8px; border-radius: 10px; background: #fff; border: 1px solid #e3e8f5; }
+.pal-trow.off { background: #fff8ec; border-color: #f2d9a8; }
+.pal-trow input[type=number] { width: 64px; }
+.pal-chk { display: inline-flex; align-items: center; gap: 6px; }
+.pal-chk input { width: 20px; height: 20px; }
+.pal-net { min-width: 90px; }
+.pal-table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+.pal-table th, .pal-table td { padding: 8px 10px; border: 1px solid #d9e0f0; text-align: left; }
+.pal-table th { background: var(--bg-alt); }
+.pal-table .num, .pal-table td.num, .pal-table th.num { text-align: right; }
+.pal-table input.num { width: 120px; text-align: right; }
+.pal-settle-head h2 { margin: 6px 0 2px; font-size: 20px; }
+@media (max-width: 833px) { .pal-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pal-table { font-size: 12px; } }
+@media print { .pal-table { font-size: 12px; } .pal-contract-box { display: none; } }
+.pal-contract-box input, .pal-contract-box select { width: auto !important; min-width: 0; max-width: 100%; margin: 0; }
+.pal-contract-box input[type=checkbox] { width: 20px !important; }
+.pal-contract-box input[type=date] { width: 150px !important; }
+.pal-contract-box input[type=time] { width: 160px !important; }
+.pal-line select { width: 220px !important; }
+.pal-line input[type=number], .pal-span input[type=number], .pal-trow input[type=number] { width: 72px !important; }
+
+.pal-trow select.pal-sp { width: auto !important; min-width: 150px; }
+.pal-trow.off select.pal-sp { border-color: #e0a030; }

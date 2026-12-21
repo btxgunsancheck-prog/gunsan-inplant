@@ -70,7 +70,8 @@ const Nav = (() => {
     const boardQuick = [];
     if (!UI.has('VIEW_EXEC') && UI.isManager()) boardQuick.push(link('글쓰기', '#/board/work/new'));
     if (!UI.has('VIEW_EXEC') && UI.has('PLAN_UPLOAD')) boardQuick.push(link('생산계획 올리기', '#/board/plan/new'));
-    const fieldQuick = !UI.has('VIEW_EXEC') && UI.hasAny(['PALLET_WRITE', 'ADMIN']) ? [link('팔레트 실적 등록', '#/pallet/new')] : [];
+    const fieldQuick = (!UI.has('VIEW_EXEC') && UI.hasAny(['PALLET_WRITE', 'ADMIN']) ? [link('팔레트 실적 등록', '#/pallet/new')] : [])
+      .concat(!UI.has('VIEW_EXEC') && UI.has('PALLET_CLOSE') ? [link('팔레트 계약 정산', '#/pallet/settle')] : []);
     /* 2026-11-23 메뉴 정리: 8개 → 소식, 현장 업무, KPI, 참여, 자료실, 관리(권한자만). 화면 주소는 그대로다. */
     const list = [
       { key: 'news', label: '소식', first: [link('공지사항', '#/board/notice'), link('업무 게시판', '#/board/work'), link('생산계획', '#/plan')],

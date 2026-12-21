@@ -4,7 +4,7 @@ const KpiData = (() => {
   const DEPTS = ['물류1직', '물류2직', '물류3직', '물류4직'];
   const TEAM = '팀';
   const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-  const SUM = new Set(['S1', 'S1_사고', 'S1_아차', 'S2', 'Q2', 'Q3_신규', 'Q3_개선', 'Q3_보수', 'D1', 'D2', 'C1_팔레트', 'C1_Lay-out', 'C1_운영']);
+  const SUM = new Set(['S1', 'S1_사고', 'S1_아차', 'S2', 'Q2', 'Q3_신규', 'Q3_개선', 'Q3_보수', 'Q3_도색', 'D1', 'D2', 'C1_팔레트', 'C1_Lay-out', 'C1_운영']);
   const PCT = new Set(['P1', 'P3', 'C2_품목', 'C2_금액']);
   const JUDGE = { G: ['달성', 'good'], Y: ['주의', 'warn'], R: ['미달', 'bad'] };
   const COLORS = ['#0B2282', '#E0651E', '#0F9D8A', '#9A5BC4'];
@@ -21,7 +21,7 @@ const KpiData = (() => {
     { tab: 'Q', code: 'Q1', name: '표준서 제/개정', keys: [['Q1', '']] },
     { tab: 'Q', code: 'Q2', name: '납입이상 적출', keys: [['Q2', '']] },
     /* 팔레트(2026-11-17): 팔레트 실적 메뉴에서 등록하고 팀 전체 현황에만 나온다. */
-    { tab: 'Q', code: 'Q3', name: '팔레트 개선/보수', teamOnly: true, keys: [['Q3_신규', '신규제작'], ['Q3_개선', '개선(개조)'], ['Q3_보수', '보수']] },
+    { tab: 'Q', code: 'Q3', name: '팔레트 개선/보수', teamOnly: true, keys: [['Q3_신규', '신규제작'], ['Q3_개선', '개선(개조)'], ['Q3_보수', '보수'], ['Q3_도색', '도색']] },
     { tab: 'D', code: 'D1', name: '이상발생', keys: [['D1', '']] },
     { tab: 'D', code: 'D2', name: '비가동', keys: [['D2', '']] },
     { tab: 'C', code: 'C1', name: '개선사항', teamOnly: true, keys: [['C1_팔레트', '팔레트'], ['C1_Lay-out', 'Lay-out'], ['C1_운영', '운영']] },
@@ -39,7 +39,7 @@ const KpiData = (() => {
     P3: { title: '[ 직무교육현황 ]', annual: ['P3'], series: [rate('P3', '달성률'), tg('P3', '목표', null, y1)], team: { key: 'P3', t: 'bar', pct: true, stack: true } },
     Q1: { title: '[ 표준서 제 / 개정 현황 ]', annual: ['Q1'], series: [rate('Q1', '달성률'), tg('Q1', '목표', null, y1), v('Q1', '제정', y1), v('Q1_개정', '개정', y1)], team: { key: 'Q1', t: 'bar', stack: true } },
     Q2: { title: '[ 납입이상적출 현황 ]', annual: ['Q2'], series: [v('Q2', '실적')] },
-    Q3: { title: '[ 파레트 개선 / 보수 현황 ]', annual: ['Q3_신규', 'Q3_개선', 'Q3_보수'], series: [v('Q3_신규', '신규제작', { t: 'bar' }), v('Q3_개선', '개선(개조)', { t: 'bar' }), v('Q3_보수', '보수', { t: 'bar' })] },
+    Q3: { title: '[ 파레트 개선 / 보수 현황 ]', annual: ['Q3_신규', 'Q3_개선', 'Q3_보수', 'Q3_도색'], series: [v('Q3_신규', '신규제작', { t: 'bar' }), v('Q3_개선', '개선(개조)', { t: 'bar' }), v('Q3_보수', '보수', { t: 'bar' }), v('Q3_도색', '도색', { t: 'bar' })] },
     D1: { title: '[ 이상발생 / 비가동 현황 ]', annual: ['D1', 'D2'], series: [rate('D1', '달성률 이상발생'), tg('D1', '목표 이상발생', null, y1), tg('D2', '목표 비가동', null, y1), v('D1', '실적 이상발생', y1), v('D2', '실적 비가동', y1)], team: { key: 'D1', t: 'bar', sumLine: 'D1', stack: true, topSum: '건' } },
     C1: { title: '[ 개선 현황 ]', annual: ['C1_팔레트', 'C1_Lay-out', 'C1_운영'], annualTitle: '[ 개선 비용절감액 ] (단위: 백만원)', series: [v('C1n_팔레트', '팔레트(건)'), v('C1n_Lay-out', 'Lay-out(건)'), v('C1n_운영', '운영(건)')] },
     C2: { title: '[ 순환재고 일치율 ]', annual: ['C2_품목', 'C2_금액'], series: [v('C2_품목', '일치율 품목', { t: 'bar' }), v('C2_금액', '일치율 금액', { t: 'bar' }), tg('C2_품목', '목표 품목'), tg('C2_금액', '목표 금액'), v('C3_재고보정', '재고보정(백만원)', y1), v('C3_클레임', '클레임(백만원)', y1)] }
