@@ -144,6 +144,7 @@
       const duty = d.duty
         ? h('div', { class: 'sot-duty' + (d.duty.mine ? ' mine' : '') }, h('strong', null, '오늘 당번: ' + (d.duty.name || '담당자 없음')), h('span', { class: 'sub' }, slotName(d.duty.slot) + ' 순번' + (d.duty.substituted ? ' · 대체' : '') + (d.duty.allOff ? ' · 대체자가 모두 휴무라 팀장에게 알림' : '')))
         : h('div', { class: 'sot-duty' }, h('strong', null, d.today < d.start ? d.start + '부터 점검을 시작합니다' : '오늘은 점검하는 날이 아닙니다'), h('span', { class: 'sub' }, '휴일과 주말(특근 포함)은 점검하지 않습니다.'));
+      const freeNote = d.free && d.duty && !d.record && !d.duty.mine ? h('p', { class: 'sub' }, '팀장·부서장·사장은 순번과 관계없이 오늘 점검을 직접 할 수 있습니다.') : null;
       const offButtons = d.record ? [] : d.mySlots.map((s) => {
         const on = todayRow && todayRow.off.includes(s);
         return h('button', { type: 'button', class: 'btn ghost', onclick: () => { if (confirm(on ? '오늘 휴무를 취소할까요?' : '오늘 휴무로 등록할까요? 대체 점검자에게 알림이 갑니다.')) setOff(d.today, s, !on); } }, on ? '오늘 휴무 취소' : '오늘 휴무');
@@ -179,6 +180,7 @@
 
       page(app, '', d.today + ' 현장 안전 순찰',
         h('div', { class: 'sot-head' }, duty, h('div', { class: 'row-btns' }, offButtons)),
+        freeNote,
         d.record ? resultView(d.record) : d.canSubmit && d.duty ? checklist(d.today, load) : null,
         h('h2', { class: 'block-h' }, '당번표'), h('div', { class: 'toolbar' }, month), h('div', { class: 'table-scroll' }, roster), offForm, config);
     };
