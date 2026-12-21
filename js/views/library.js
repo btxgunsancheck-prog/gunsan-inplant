@@ -7,7 +7,8 @@
   const MAX = 10 * 1048576;
   const MAX_VIDEO = 100 * 1048576; /* 영상은 나눠 보내서 100MB까지 */
   const isVideo = (f) => /\.(mp4|m4v|mov|webm|avi)$/i.test(f.name);
-  const limitOf = (f) => (isVideo(f) ? MAX_VIDEO : MAX);
+  const BIG_ANY = '교육'; /* 교육 자료는 영상이 아니어도 100MB까지 */
+  const limitOf = (f, category) => (isVideo(f) || category === BIG_ANY ? MAX_VIDEO : MAX);
   /* 큰 영상: 조각으로 나눠 두 개씩 보낸다. 실패하면 올라간 조각을 지운다. */
   async function uploadBig(f, category, title, onProgress) {
     const s = await Api.call('libraryBigStart', { category, title, name: f.name, size: f.size });
@@ -29,7 +30,7 @@
   const NEW_DAYS = 7;
   const ACCEPT = '.pdf,.xlsx,.xlsm,.xls,.xlsb,.docx,.doc,.hwp,.hwpx,.pptx,.ppt,.jpg,.jpeg,.png,.mp4,.m4v,.mov,.webm,.avi';
   const TYPES_TEXT = 'PDF, 엑셀, 워드, 한글, 파워포인트, 사진(jpg·png), 영상(mp4·mov)';
-  const overMsg = (f) => (isVideo(f) ? '영상이 100MB를 넘습니다(지금 ' + UI.size(f.size) + '). 짧게 자르거나 화질을 낮춰 다시 올려 주세요.'
+  const overMsg = (f, category) => (isVideo(f) || category === BIG_ANY ? (isVideo(f) ? '영상이' : '파일이') + ' 100MB를 넘습니다(지금 ' + UI.size(f.size) + '). 줄이거나 나눠서 다시 올려 주세요.'
     : '파일이 10MB를 넘습니다(지금 ' + UI.size(f.size) + '). PDF로 저장하거나 사진 크기를 줄여 10MB 이하로 다시 올려 주세요.');
 
   /* 일반 자료 올리기(작업표준서 외) */
@@ -39,27 +40,29 @@
     const file = h('input', { type: 'file', accept: ACCEPT, 'aria-label': '올릴 파일' });
     const msg = h('p', { class: 'sub' });
     const btn = h('button', { class: 'btn', type: 'button', disabled: true }, '올리기');
-    file.onchange = () => {
+    const check = () => {
       const f = file.files[0];
       msg.className = 'sub';
       msg.textContent = '';
       btn.disabled = !f;
       if (!f) return;
-      if (f.size > limitOf(f)) { msg.className = 'form-error'; msg.textContent = overMsg(f); btn.disabled = true; return; }
+      if (f.size > limitOf(f, cat.value)) { msg.className = 'form-error'; msg.textContent = overMsg(f, cat.value); btn.disabled = true; return; }
       msg.textContent = f.name + ' (' + UI.size(f.size) + ')';
       if (!title.value) title.placeholder = f.name.replace(/\.[a-z0-9]+$/i, '');
     };
+    file.onchange = check;
+    cat.onchange = check;
     btn.onclick = async () => {
       const f = file.files[0];
       if (!f) { UI.toast('올릴 파일을 골라 주세요.', true); return; }
-      if (f.size > limitOf(f)) { UI.toast(overMsg(f), true); return; }
+      if (f.size > limitOf(f, cat.value)) { UI.toast(overMsg(f, cat.value), true); return; }
       btn.disabled = true;
       msg.className = 'sub';
       msg.textContent = '올리는 중입니다(' + UI.size(f.size) + '). 큰 파일은 1분 가까이 걸릴 수 있습니다.';
       try {
         if (f.size > MAX) {
-          msg.textContent = '영상을 나눠 올리는 중입니다(' + UI.size(f.size) + '). 끝날 때까지 이 화면을 닫지 마세요.';
-          await uploadBig(f, cat.value, title.value, (pct) => { msg.textContent = '영상을 올리는 중 ' + pct + '% · 끝날 때까지 이 화면을 닫지 마세요.'; });
+          msg.textContent = '나눠 올리는 중입니다(' + UI.size(f.size) + '). 끝날 때까지 이 화면을 닫지 마세요.';
+          await uploadBig(f, cat.value, title.value, (pct) => { msg.textContent = '올리는 중 ' + pct + '% · 끝날 때까지 이 화면을 닫지 마세요.'; });
         } else await Api.call('libraryUpload', { category: cat.value, title: title.value, name: f.name, data: await UI.fileBase64(f) });
         UI.toast('자료실에 올렸습니다.');
         file.value = ''; title.value = ''; msg.textContent = '';
@@ -68,7 +71,7 @@
     };
     return h('div', { class: 'lib-general-up' },
       h('div', { class: 'mh-capa-row' }, UI.field('분류', cat), UI.field('제목', title)),
-      UI.field('파일', file, '한 파일 10MB까지(영상은 100MB까지) · ' + TYPES_TEXT), msg, h('div', { class: 'row-btns' }, btn),
+      UI.field('파일', file, '한 파일 10MB까지(영상과 교육 자료는 100MB까지) · ' + TYPES_TEXT), msg, h('div', { class: 'row-btns' }, btn),
       h('p', { class: 'sub' }, '급여명세, 인사기록, 주민번호가 있는 명단처럼 개인정보가 든 파일은 올리지 마세요. 같은 제목으로 다시 올리면 예전 파일은 "이전 판"으로 남습니다.'));
   }
 
