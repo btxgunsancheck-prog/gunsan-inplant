@@ -25,18 +25,37 @@
   const PAGE = 20;
   const canWrite = () => !UI.has('VIEW_EXEC') && UI.hasAny(['PALLET_WRITE', 'ADMIN']);
 
+  /* 설계비 포함 여부는 팀장(정산 권한)만 정한다. 정산 화면에서도 같은 것을 쓴다. */
+  function designControl(it, c, done) {
+    const grades = c.lines.filter((l) => l.item === '제작').map((l) => l.grade);
+    if (!grades.length) return null;
+    const boxes = grades.map((g) => h('input', { type: 'checkbox', checked: c.lines.some((l) => l.item === '설계' && l.grade === g) }));
+    const save = h('button', { class: 'btn mini' + (c.designPending ? '' : ' ghost'), type: 'button', onclick: async () => {
+      const design = {};
+      grades.forEach((g, i) => { design[g] = boxes[i].checked; });
+      save.disabled = true;
+      try { await Api.call('palletDesign', { id: it.id, design }); UI.toast('설계비를 확인했습니다.'); done(); } catch (e) { UI.toast(e.message, true); save.disabled = false; }
+    } }, c.designPending ? '설계비 확인' : '설계비 다시 저장');
+    return h('div', { class: 'pal-design no-print' },
+      h('span', { class: 'chip ' + (c.designPending ? 'warn' : '') }, c.designPending ? '설계비 확인 필요' : '설계비 확인됨'),
+      ...grades.map((g, i) => h('label', { class: 'pal-chk' }, boxes[i], g + '등급 설계비 포함')), save);
+  }
+  window.PalletDesign = designControl;
+
   /* 카드 아래 계약 줄: 등급·수량, 공수, 도면. 금액은 정산 권한자에게만 온다. */
-  function contractLine(it) {
+  function contractLine(it, done) {
     const c = it.contract;
     if (!c) return null;
     const parts = [itemsText(c.lines), '공수 ' + c.hours + 'h' + (c.times.some((t) => t.sp) ? '(특근 포함)' : ''), c.ym ? '정산 ' + c.ym.replace('-', '년 ') + '월' : '정산 대상 아님'];
     if (c.ym && c.amount !== undefined) parts.push(won(c.amount));
+    const boss = c.amount !== undefined;
+    if (!boss && c.designPending && c.kind !== '도색') parts.push('설계비 팀장 확인 대기');
     const dl = c.dwg.map((f) => h('button', { class: 'btn ghost mini', type: 'button', onclick: async (e) => {
       const b = e.currentTarget; b.disabled = true;
       try { const r = await Api.call('palletDwgFile', { id: it.id, fileId: f.id }); UI.saveBytes([UI.fromBase64(r.data)], r.name); } catch (err) { UI.toast(err.message, true); }
       b.disabled = false;
     } }, '도면 ' + f.name));
-    return h('div', { class: 'pal-contract' }, h('p', { class: 'sub' }, '계약 · ' + parts.join(' · ')), dl.length ? h('div', { class: 'row-btns no-print' }, ...dl) : null);
+    return h('div', { class: 'pal-contract' }, h('p', { class: 'sub' }, '계약 · ' + parts.join(' · ')), boss && c.kind !== '도색' ? designControl(it, c, done) : null, dl.length ? h('div', { class: 'row-btns no-print' }, ...dl) : null);
   }
 
   const photoRow = (ids) => (ids.length ? UI.attachments(ids) : h('p', { class: 'sub' }, '사진 없음'));
@@ -73,7 +92,7 @@
         h('div', { class: 'pal-cols' },
           h('div', null, h('h4', null, words(it.kind).before), h('p', { class: 'pre' }, it.before || '-'), photoRow(it.beforePhotos)),
           h('div', null, h('h4', null, words(it.kind).after), h('p', { class: 'pre' }, it.after || '-'), photoRow(it.afterPhotos))),
-        contractLine(it),
+        contractLine(it, () => load()),
         h('p', { class: 'sub' }, [it.owner && '담당 ' + it.owner, it.proposer && '제안 ' + it.proposer, it.doneDate && '완료 ' + it.doneDate, it.progress, '등록 ' + it.author].filter(Boolean).join(' · ')),
         (it.canEdit || data.canJudge) ? h('div', { class: 'row-btns no-print' },
           it.canEdit ? h('a', { class: 'btn ghost', href: '#/pallet/edit/' + it.id }, '수정') : null,
@@ -89,7 +108,8 @@
         h('div', { class: 'pal-stat' }, h('span', { class: 'sub' }, '합계(집계 반영)'), h('strong', null, KINDS.reduce((s, k) => s + counts[k], 0) + '건')));
       const total = shown.length;
       const slice = shown.slice((page - 1) * PAGE, page * PAGE);
-      list.replaceChildren(...(slice.length ? slice.map((it, i) => card(it, total - ((page - 1) * PAGE + i))) : [UI.empty('등록된 팔레트 실적이 없습니다.', 'data')]));
+      const waiting = data.canClose ? data.items.filter((it) => it.contract && it.contract.designPending && it.contract.kind !== '도색' && it.status !== '제외').length : 0;
+      list.replaceChildren(...(waiting ? [h('p', { class: 'form-error no-print' }, '설계비 확인이 필요한 건이 ' + waiting + '건 있습니다.')] : []), ...(slice.length ? slice.map((it, i) => card(it, total - ((page - 1) * PAGE + i))) : [UI.empty('등록된 팔레트 실적이 없습니다.', 'data')]));
       fill(pager, UI.pager(page, PAGE, total, (p) => { page = p; draw(); window.scrollTo(0, 0); }));
     }
 
@@ -100,11 +120,11 @@
     }, (e) => { if (alive()) list.replaceChildren(UI.error(e.message, load)); });
     ySel.onchange = () => { year = Number(ySel.value); page = 1; load(); };
     mSel.onchange = () => { month = mSel.value; page = 1; load(); };
-    app.replaceChildren(UI.hero('팔레트 실적', '팔레트 신규제작, 개선(개조), 보수 실적입니다. 등록하면 팀 전체 KPI에 바로 반영됩니다.'),
+    app.replaceChildren(UI.hero('팔레트 실적', '팔레트 신규제작, 개선(개조), 보수, 도색 실적입니다. 등록하면 팀 전체 KPI에 바로 반영됩니다.'),
       h('section', { class: 'section print-page' }, h('div', { class: 'wrap wide' },
         h('div', { class: 'toolbar no-print wrap-row' }, ySel, mSel,
           canWrite() ? h('a', { class: 'btn', href: '#/pallet/new' }, '실적 등록') : null,
-          data && data.canClose ? h('a', { class: 'btn ghost', href: '#/pallet/settle' }, '계약 정산') : null,
+          !UI.has('VIEW_EXEC') && UI.has('PALLET_CLOSE') ? h('a', { class: 'btn ghost', href: '#/pallet/settle' }, '계약 정산') : null,
           h('a', { class: 'btn ghost', href: '#/kpi/team/Q3' }, 'KPI 보기'),
           h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => window.print() }, '인쇄')),
         h('div', { class: 'no-print' }, seg), sum, list, pager)));
@@ -124,7 +144,7 @@
     let lines = [], rows = [];
     if (c0) {
       const g = {};
-      c0.lines.forEach((l) => { g[l.grade] = g[l.grade] || { grade: l.grade, qty: l.qty, design: false }; if (l.item === '설계') g[l.grade].design = true; });
+      c0.lines.forEach((l) => { g[l.grade] = g[l.grade] || { grade: l.grade, qty: l.qty }; });
       lines = Object.keys(g).sort().map((k) => g[k]);
       rows = c0.times.map((t) => ({ date: t.date, start: t.start, end: t.end, people: t.people, on: true, off: !!t.sp }));
     }
@@ -135,19 +155,19 @@
     const early = () => getDate() < cfg.start;
     // 예전에 수량·시간 없이 올린 건을 고칠 때는 비워 둬도 된다.
     const skip = () => !!it && !c0 && early() && !rows.length;
-    const designOn = () => lines.some((l) => l.design) || (c0 && c0.dwg.length > 0);
+    const designOn = () => getKind() !== '도색';
+    const fromCat = /^([A-E])등급/.exec((it && it.category) || '');
 
     function drawLines() {
       const kind = getKind(), grades = CGRADES[kind] || [];
       lines.forEach((l) => { if (l.grade && !grades.includes(l.grade)) l.grade = grades.length === 1 ? grades[0] : ''; });
-      if (!lines.length && grades.length) lines.push({ grade: grades.length === 1 ? grades[0] : '', qty: 1, design: kind !== '도색' && kind === '신규제작' });
+      if (!lines.length && grades.length) lines.push({ grade: grades.length === 1 ? grades[0] : (fromCat && grades.includes(fromCat[1]) ? fromCat[1] : ''), qty: 1 });
       linesBox.replaceChildren(...lines.map((l, i) => h('div', { class: 'pal-line' },
         h('select', { 'aria-label': '등급', onchange: (e) => { l.grade = e.target.value; } },
           h('option', { value: '' }, '등급 선택'), ...grades.map((g) => h('option', { value: g, selected: g === l.grade }, g + ' · ' + GRADE_NAME[g]))),
         h('input', { type: 'number', min: 1, max: 999, value: l.qty, 'aria-label': '수량', onchange: (e) => { l.qty = Number(e.target.value) || 0; total(); } }), h('span', { class: 'sub' }, '대'),
-        kind === '도색' ? null : h('label', { class: 'pal-chk' }, h('input', { type: 'checkbox', checked: l.design, onchange: (e) => { l.design = e.target.checked; drawDwg(); } }), '설계비 포함'),
         lines.length > 1 ? h('button', { class: 'btn ghost mini', type: 'button', onclick: () => { lines.splice(i, 1); drawLines(); total(); } }, '빼기') : null)),
-        grades.length > 1 ? h('button', { class: 'btn ghost mini', type: 'button', onclick: () => { lines.push({ grade: '', qty: 1, design: kind === '신규제작' }); drawLines(); } }, '+ 등급 줄 추가') : null);
+        ...(grades.length > 1 ? [h('button', { class: 'btn ghost mini', type: 'button', onclick: () => { lines.push({ grade: '', qty: 1 }); drawLines(); } }, '+ 등급 줄 추가')] : []));
     }
 
     const sDate = h('input', { type: 'date', 'aria-label': '시작 날짜' }), sTime = h('input', { type: 'time', value: '08:00', 'aria-label': '시작 시각' });
@@ -201,21 +221,20 @@
     }
     function drawDwg() {
       const old = c0 ? c0.dwg : [];
-      dwgBox.replaceChildren(designOn() ? UI.field('설계 도면(CAD, 선택)', dwgInput, 'dwg 또는 dxf, 한 파일 10MB까지. 등록자와 팀장만 받을 수 있게 비공개로 보관합니다.') : null,
+      dwgBox.replaceChildren(...(designOn() ? [UI.field('설계 도면(CAD, 선택)', dwgInput, 'dwg 또는 dxf, 10MB까지. 등록자와 팀장만 받습니다.')] : []),
         ...old.map((f) => h('div', { class: 'row-btns' }, h('span', { class: 'sub' }, '올린 도면: ' + f.name),
           h('button', { class: 'btn ghost mini', type: 'button', onclick: async () => {
             if (!confirm('이 도면을 지울까요?')) return;
             try { await Api.call('palletDwgDelete', { id: it.id, fileId: f.id }); c0.dwg = c0.dwg.filter((x) => x.id !== f.id); UI.toast('도면을 지웠습니다.'); drawDwg(); } catch (e) { UI.toast(e.message, true); }
           } }, '지우기'))));
     }
-    const gradeHelp = h('p', { class: 'sub' }, 'A 구조물 · B 3단 이상 · C 평대차 대형·2단 · D 1단·평대차 · E 부분품. 여러 대를 한 번에 등록하면 수량만 넣고, 작업 시간은 전체를 한 번만 넣으세요. 대당 시간은 자동으로 계산됩니다.');
     el.append(
       h('h4', { 'data-h': 'qty' }, '작업 수량'),
-      h('p', { class: 'sub', id: 'pal-ym' }), gradeHelp, linesBox,
+      linesBox,
       h('h4', { 'data-h': 'time' }, '작업 시작·종료 시간'),
-      h('p', { class: 'sub' }, '(필수) 시작·종료·인원을 넣고 "넣기"를 누르면 날짜별 줄이 만들어집니다. 며칠에 걸친 작업은 이어서 넣으면 되고, 주말·휴일 줄은 특근 여부를 꼭 골라야 합니다.'),
+      h('p', { class: 'sub' }, '시작·종료·인원을 넣고 "넣기"를 눌러 주세요(필수). 여러 대도 전체 시간을 한 번만 넣습니다.'),
       h('div', { class: 'pal-span' }, sDate, sTime, h('span', null, '~'), eDate, eTime, ppl, h('span', { class: 'sub' }, '명'), h('button', { class: 'btn', type: 'button', onclick: expand }, '넣기')),
-      warn, rowsBox, totalBox, dwgBox);
+      warn, rowsBox, totalBox, dwgBox, h('p', { class: 'sub', id: 'pal-ym' }));
     const host = h('div', { class: 'pal-contract-host' }, el);
     function refresh() {
       const on = active();
@@ -223,10 +242,10 @@
       el.hidden = !on;
       if (!on) return;
       el.querySelector('#pal-ym').textContent = early()
-        ? cfg.start + ' 전 일자라 수량과 시간만 기록하고 정산 금액에는 넣지 않습니다.'
-        : '정산월: ' + settleMonth(getDate()).replace('-', '년 ') + '월 (당월 26일~다음 달 25일 실적)';
+        ? cfg.start + ' 전 일자는 정산에 들어가지 않습니다.'
+        : '정산월: ' + settleMonth(getDate()).replace('-', '년 ') + '월';
       const make = getKind() === '신규제작';
-      el.querySelector('[data-h=qty]').textContent = make ? '제작 수량' : '작업 수량';
+      el.querySelector('[data-h=qty]').textContent = getKind() === '개선(개조)' ? '작업 수량 (E등급 · 부분품)' : (make ? '분류·제작 수량' : '분류·작업 수량');
       el.querySelector('[data-h=time]').textContent = make ? '제작 시작·종료 시간' : '작업 시작·종료 시간';
       drawLines();
       if (!rows.length) { sDate.value = eDate.value = getDate(); } // 넣은 줄이 없으면 일자를 따라간다
@@ -234,6 +253,11 @@
     }
     return {
       el: host, refresh, active, dwgFiles: () => Array.from(dwgInput.files || []),
+      // 신규제작·도색은 '분류' 칸 대신 여기서 고른 등급이 분류가 된다.
+      category() {
+        const gs = [...new Set(lines.map((l) => l.grade).filter(Boolean))].sort();
+        return gs.length === 1 ? gs[0] + '등급(' + GRADE_NAME[gs[0]] + ')' : (gs.length ? gs.join('·') + '등급' : '');
+      },
       validate() {
         if (!active() || skip()) return '';
         if (!lines.length || lines.some((l) => !l.grade)) return '등급을 골라 주세요.';
@@ -248,7 +272,7 @@
         return '';
       },
       collect: () => (active() && !skip() ? {
-        lines: lines.map((l) => ({ grade: l.grade, qty: l.qty, design: !!l.design })),
+        lines: lines.map((l) => ({ grade: l.grade, qty: l.qty })),
         times: rows.filter((r) => r.on).map((r) => ({ date: r.date, start: r.start, end: r.end, people: r.people, sp: r.off ? 1 : 0 }))
       } : null)
     };
@@ -269,6 +293,7 @@
       let cbox = null, relabel = null;
       const kindSeg = h('div', { class: 'tabs', role: 'tablist', 'aria-label': '구분' });
       const catBox = h('div');
+      const byGrade = () => kind === '신규제작' || kind === '도색';
       const catVal = () => (catBox.querySelector('[name=category]') || {}).value || val('category');
       const drawCat = (reset) => {
         const cur = reset ? '' : catVal();
@@ -276,7 +301,7 @@
         const opts = list.includes(cur) || !cur ? list : list.concat([cur]);
         catBox.replaceChildren(UI.field('분류', opts.length ? UI.select('category', opts, cur, '선택') : h('input', { name: 'category', value: cur })));
       };
-      const drawKind = (reset) => { drawCat(reset); kindSeg.replaceChildren(...KINDS.map((k) => h('button', { type: 'button', class: 'tab' + (k === kind ? ' on' : ''), role: 'tab', 'aria-selected': String(k === kind), onclick: () => { if (k === kind) return; kind = k; drawKind(true); saveDraft(); } }, k))); if (cbox) cbox.refresh(); if (relabel) relabel(); };
+      const drawKind = (reset) => { drawCat(reset); catBox.hidden = byGrade(); kindSeg.replaceChildren(...KINDS.map((k) => h('button', { type: 'button', class: 'tab' + (k === kind ? ' on' : ''), role: 'tab', 'aria-selected': String(k === kind), onclick: () => { if (k === kind) return; kind = k; drawKind(true); saveDraft(); } }, k))); if (cbox) cbox.refresh(); if (relabel) relabel(); };
       const val = (k) => v[k] || '';
       drawKind();
       const form = h('form', { class: 'narrow write-form' });
@@ -299,11 +324,11 @@
           UI.field('공정', h('input', { name: 'process', value: val('process'), placeholder: '예: 23A60' })),
           UI.field('품목', h('input', { name: 'product', value: val('product'), placeholder: '예: 타이어' })),
           catBox),
+        cbox.el,
         UI.field('개선 전 내용', h('textarea', { name: 'before', rows: 3, required: true, value: val('before'), placeholder: '예: 굴착기 엔진 투입대차 바퀴 불량' })),
         kept(keepBefore, 'before'), before.el,
         UI.field('개선 후 내용', h('textarea', { name: 'after', rows: 3, value: val('after'), placeholder: '예: 불량 바퀴 교체 완료' })),
         kept(keepAfter, 'after'), after.el,
-        cbox.el,
         h('details', { class: 'optional', open: window.innerWidth >= 834 || ['owner', 'proposer', 'doneDate', 'progress'].some((k) => val(k)) },
           h('summary', null, '담당자·제안자·완료일 (선택)'),
           h('div', { class: 'best-grid' },
@@ -325,7 +350,7 @@
         });
       };
       relabel();
-      const collect = () => { const o = { kind }; new FormData(form).forEach((x, k) => { o[k] = x; }); return o; };
+      const collect = () => { const o = { kind }; new FormData(form).forEach((x, k) => { o[k] = x; }); if (byGrade()) o.category = cbox.category() || val('category'); return o; };
       const saveDraft = () => { if (!id) Store.draftSet('pallet', collect()); };
       form.addEventListener('input', saveDraft);
       form.addEventListener('change', saveDraft);

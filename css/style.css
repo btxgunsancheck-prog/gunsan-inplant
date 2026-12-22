@@ -1638,3 +1638,6 @@ table.sot-grid .sot-q { text-align: left; }
 
 .pal-trow select.pal-sp { width: auto !important; min-width: 150px; }
 .pal-trow.off select.pal-sp { border-color: #e0a030; }
+
+.pal-design { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+.pal-design input { width: auto !important; }

@@ -45,8 +45,9 @@
         h('p', { class: 'sub' }, x.lines.map((l) => l.item + ' ' + l.grade + '등급 ' + l.qty + '대 x ' + won(l.price)).join(' / ') + ' = ' + won(x.amount)
           + ' · 공수 ' + x.hours + 'h' + (x.times.some((t) => t.sp) ? '(특근 포함)' : '')),
         x.times.length ? h('p', { class: 'sub no-print' }, '작업: ' + x.times.map((t) => dayLabel(t.date) + ' ' + t.start + '~' + t.end + ' ' + t.people + '명').join(', ')) : null,
+        x.kind !== '도색' && !x.excluded && !d.closed ? window.PalletDesign(x, x, load) : null,
         x.afterPhotos.length ? UI.attachments(x.afterPhotos) : null);
-      body.replaceChildren(
+      fill(body,
         h('div', { class: 'pal-settle-head' },
           h('h2', null, '제작완료 정산의뢰서 · ' + ymLabel(d.ym)),
           h('p', { class: 'sub' }, '정산 기간 ' + d.from + ' ~ ' + d.to + (d.closed ? ' · 마감됨' : ' · 진행 중') + ' · ' + active.length + '건')),
@@ -55,6 +56,7 @@
           h('tbody', null, ...(sumRows.length ? sumRows : [h('tr', null, h('td', { colspan: 5 }, '이 달에 등록된 계약 건이 없습니다.'))])),
           h('tfoot', null, h('tr', null, h('th', { colspan: 4 }, '합계'), h('th', { class: 'num' }, won(d.total))))),
         d.missingPhotos.length ? h('p', { class: 'form-error no-print' }, '완료 사진이 없는 건: No.' + d.missingPhotos.join(', No.') + ' (사진을 올려야 마감할 수 있습니다)') : null,
+        d.designPending.length ? h('p', { class: 'form-error no-print' }, '설계비를 확인할 건: No.' + d.designPending.join(', No.') + ' (확인해야 마감할 수 있습니다)') : null,
         h('div', { class: 'row-btns no-print' },
           d.closed ? h('button', { class: 'btn ghost', type: 'button', onclick: () => close(false) }, '마감 해제') : h('button', { class: 'btn', type: 'button', onclick: () => close(true) }, '이 달 마감'),
           h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => window.print() }, '정산의뢰서 인쇄')),
