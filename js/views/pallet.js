@@ -29,8 +29,8 @@
   function contractLine(it) {
     const c = it.contract;
     if (!c) return null;
-    const parts = [itemsText(c.lines), '공수 ' + c.hours + 'h' + (c.times.some((t) => t.sp) ? '(특근 포함)' : ''), '정산 ' + c.ym.replace('-', '년 ') + '월'];
-    if (c.amount !== undefined) parts.push(won(c.amount));
+    const parts = [itemsText(c.lines), '공수 ' + c.hours + 'h' + (c.times.some((t) => t.sp) ? '(특근 포함)' : ''), c.ym ? '정산 ' + c.ym.replace('-', '년 ') + '월' : '정산 대상 아님'];
+    if (c.ym && c.amount !== undefined) parts.push(won(c.amount));
     const dl = c.dwg.map((f) => h('button', { class: 'btn ghost mini', type: 'button', onclick: async (e) => {
       const b = e.currentTarget; b.disabled = true;
       try { const r = await Api.call('palletDwgFile', { id: it.id, fileId: f.id }); UI.saveBytes([UI.fromBase64(r.data)], r.name); } catch (err) { UI.toast(err.message, true); }
@@ -131,7 +131,10 @@
     const el = h('div', { class: 'pal-contract-box' });
     const linesBox = h('div'), spanBox = h('div'), rowsBox = h('div'), dwgBox = h('div'), totalBox = h('p', { class: 'sub' }), warn = h('p', { class: 'form-error', role: 'alert' });
     const dwgInput = h('input', { type: 'file', accept: '.dwg,.dxf', multiple: true, 'aria-label': '도면 파일' });
-    const active = () => !!CGRADES[getKind()] && getDate() >= cfg.start;
+    const active = () => !!CGRADES[getKind()];
+    const early = () => getDate() < cfg.start;
+    // 예전에 수량·시간 없이 올린 건을 고칠 때는 비워 둬도 된다.
+    const skip = () => !!it && !c0 && early() && !rows.length;
     const designOn = () => lines.some((l) => l.design) || (c0 && c0.dwg.length > 0);
 
     function drawLines() {
@@ -207,9 +210,9 @@
     }
     const gradeHelp = h('p', { class: 'sub' }, 'A 구조물 · B 3단 이상 · C 평대차 대형·2단 · D 1단·평대차 · E 부분품. 여러 대를 한 번에 등록하면 수량만 넣고, 작업 시간은 전체를 한 번만 넣으세요. 대당 시간은 자동으로 계산됩니다.');
     el.append(
-      h('h4', null, '계약 항목'),
+      h('h4', { 'data-h': 'qty' }, '작업 수량'),
       h('p', { class: 'sub', id: 'pal-ym' }), gradeHelp, linesBox,
-      h('h4', null, '작업 시간'),
+      h('h4', { 'data-h': 'time' }, '작업 시작·종료 시간'),
       h('p', { class: 'sub' }, '(필수) 시작·종료·인원을 넣고 "넣기"를 누르면 날짜별 줄이 만들어집니다. 며칠에 걸친 작업은 이어서 넣으면 되고, 주말·휴일 줄은 특근 여부를 꼭 골라야 합니다.'),
       h('div', { class: 'pal-span' }, sDate, sTime, h('span', null, '~'), eDate, eTime, ppl, h('span', { class: 'sub' }, '명'), h('button', { class: 'btn', type: 'button', onclick: expand }, '넣기')),
       warn, rowsBox, totalBox, dwgBox);
@@ -217,23 +220,22 @@
     function refresh() {
       const on = active();
       host.hidden = false;
-      if (!on) {
-        el.hidden = true;
-        host.replaceChildren(CGRADES[getKind()] ? h('p', { class: 'sub' }, '계약 항목은 ' + cfg.start + ' 이후 일자부터 입력합니다.') : null);
-        host.append(el);
-        return;
-      }
-      el.hidden = false;
-      if (host.firstChild !== el) host.replaceChildren(el);
-      el.querySelector('#pal-ym').textContent = '정산월: ' + settleMonth(getDate()).replace('-', '년 ') + '월 (당월 26일~다음 달 25일 실적)';
+      el.hidden = !on;
+      if (!on) return;
+      el.querySelector('#pal-ym').textContent = early()
+        ? cfg.start + ' 전 일자라 수량과 시간만 기록하고 정산 금액에는 넣지 않습니다.'
+        : '정산월: ' + settleMonth(getDate()).replace('-', '년 ') + '월 (당월 26일~다음 달 25일 실적)';
+      const make = getKind() === '신규제작';
+      el.querySelector('[data-h=qty]').textContent = make ? '제작 수량' : '작업 수량';
+      el.querySelector('[data-h=time]').textContent = make ? '제작 시작·종료 시간' : '작업 시작·종료 시간';
       drawLines();
-      if (!sDate.value) { sDate.value = eDate.value = getDate(); }
+      if (!rows.length) { sDate.value = eDate.value = getDate(); } // 넣은 줄이 없으면 일자를 따라간다
       drawDwg();
     }
     return {
       el: host, refresh, active, dwgFiles: () => Array.from(dwgInput.files || []),
       validate() {
-        if (!active()) return '';
+        if (!active() || skip()) return '';
         if (!lines.length || lines.some((l) => !l.grade)) return '등급을 골라 주세요.';
         if (lines.some((l) => !(l.qty >= 1))) return '수량을 입력해 주세요.';
         if (!rows.length) return '작업 시간은 필수입니다. 시작·종료·인원을 넣고 "넣기"를 눌러 주세요.';
@@ -245,7 +247,7 @@
         if (this.dwgFiles().some((f) => f.size > 10 * 1048576)) return '도면은 한 파일 10MB까지 올릴 수 있습니다.';
         return '';
       },
-      collect: () => (active() ? {
+      collect: () => (active() && !skip() ? {
         lines: lines.map((l) => ({ grade: l.grade, qty: l.qty, design: !!l.design })),
         times: rows.filter((r) => r.on).map((r) => ({ date: r.date, start: r.start, end: r.end, people: r.people, sp: r.off ? 1 : 0 }))
       } : null)
