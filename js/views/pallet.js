@@ -5,7 +5,7 @@
   const KIND_CLASS = { 신규제작: 'good', '개선(개조)': 'warn', 보수: '', 도색: '' };
   /* 연간계약(2026-12-21): 등급별 수량과 작업 시간을 같은 실적에 받아 KPI 건수와 계약 정산을 따로 모은다. 정산월은 26일~다음 달 25일. */
   const GRADE_NAME = { A: '구조물', B: '3단 이상', C: '평대차 대형·2단', D: '1단·평대차', E: '부분품' };
-  const CGRADES = { 신규제작: ['A', 'B', 'C', 'D'], '개선(개조)': ['E'], 도색: ['A', 'B', 'C', 'D'] };
+  const CGRADES = { 신규제작: ['A', 'B', 'C', 'D', 'E'], 도색: ['A', 'B', 'C', 'D'] };
   const DOW = ['일', '월', '화', '수', '목', '금', '토'];
   const toMin = (s) => { const [a, b] = String(s).split(':'); return Number(a) * 60 + Number(b); };
   const overlap = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
@@ -81,7 +81,7 @@
         catch (e) { UI.toast(e.message, true); }
       };
       const out = it.status === '제외';
-      const noPhoto = it.kind === '보수' ? !it.beforePhotos.length && !it.afterPhotos.length : !it.afterPhotos.length;
+      const noPhoto = !CGRADES[it.kind] ? !it.beforePhotos.length && !it.afterPhotos.length : !it.afterPhotos.length;
       return h('article', { class: 'pal-card' + (out ? ' out' : '') },
         h('header', { class: 'pal-head' },
           h('strong', null, 'No.' + no), h('span', { class: 'chip ' + (KIND_CLASS[it.kind] || '') }, it.kind),
@@ -245,7 +245,7 @@
         ? cfg.start + ' 전 일자는 정산에 들어가지 않습니다.'
         : '정산월: ' + settleMonth(getDate()).replace('-', '년 ') + '월';
       const make = getKind() === '신규제작';
-      el.querySelector('[data-h=qty]').textContent = getKind() === '개선(개조)' ? '작업 수량 (E등급 · 부분품)' : (make ? '분류·제작 수량' : '분류·작업 수량');
+      el.querySelector('[data-h=qty]').textContent = (make ? '분류·제작 수량' : '분류·작업 수량');
       el.querySelector('[data-h=time]').textContent = make ? '제작 시작·종료 시간' : '작업 시작·종료 시간';
       drawLines();
       if (!rows.length) { sDate.value = eDate.value = getDate(); } // 넣은 줄이 없으면 일자를 따라간다
@@ -359,8 +359,8 @@
       form.onsubmit = async (e) => {
         e.preventDefault();
         if (!kind) { UI.toast('구분(신규제작, 개선(개조), 보수, 도색)을 골라 주세요.', true); return; }
-        const total = (kind === '보수' ? keepBefore.length + before.files.length : 0) + keepAfter.length + after.files.length;
-        if (!total) { UI.toast(kind === '보수' ? '사진을 1장 이상 올려 주세요.' : '완료 사진(' + words(kind).after + ' 사진)을 1장 이상 올려 주세요.', true); return; }
+        const total = (!CGRADES[kind] ? keepBefore.length + before.files.length : 0) + keepAfter.length + after.files.length;
+        if (!total) { UI.toast(!CGRADES[kind] ? '사진을 1장 이상 올려 주세요.' : '완료 사진(' + words(kind).after + ' 사진)을 1장 이상 올려 주세요.', true); return; }
         const bad = cbox.validate();
         if (bad) { UI.toast(bad, true); return; }
         submit.disabled = true;
