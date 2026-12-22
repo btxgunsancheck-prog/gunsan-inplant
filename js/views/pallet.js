@@ -71,8 +71,8 @@
           noPhoto && !out && it.date >= (data.contract || {}).start ? h('span', { class: 'chip bad' }, '사진 없음') : null),
         out && it.reason ? h('p', { class: 'sub' }, '제외 사유: ' + it.reason) : null,
         h('div', { class: 'pal-cols' },
-          h('div', null, h('h4', null, '개선 전'), h('p', { class: 'pre' }, it.before || '-'), photoRow(it.beforePhotos)),
-          h('div', null, h('h4', null, '개선 후'), h('p', { class: 'pre' }, it.after || '-'), photoRow(it.afterPhotos))),
+          h('div', null, h('h4', null, words(it.kind).before), h('p', { class: 'pre' }, it.before || '-'), photoRow(it.beforePhotos)),
+          h('div', null, h('h4', null, words(it.kind).after), h('p', { class: 'pre' }, it.after || '-'), photoRow(it.afterPhotos))),
         contractLine(it),
         h('p', { class: 'sub' }, [it.owner && '담당 ' + it.owner, it.proposer && '제안 ' + it.proposer, it.doneDate && '완료 ' + it.doneDate, it.progress, '등록 ' + it.author].filter(Boolean).join(' · ')),
         (it.canEdit || data.canJudge) ? h('div', { class: 'row-btns no-print' },
@@ -110,6 +110,11 @@
         h('div', { class: 'no-print' }, seg), sum, list, pager)));
     load();
   });
+
+  /* 신규제작은 고객사 시방서를 받아 만들므로 '개선 전·후' 대신 '시방서·제작'으로 부른다. */
+  const words = (kind) => (kind === '신규제작'
+    ? { before: '시방서', after: '제작', beforeHint: '예: 타이어 적재대차 2단, 적재하중 500kg', afterHint: '예: 시방서대로 2대 제작 완료' }
+    : { before: '개선 전', after: '개선 후', beforeHint: '예: 굴착기 엔진 투입대차 바퀴 불량', afterHint: '예: 불량 바퀴 교체 완료' });
 
   /* 계약 항목(등급·수량·작업 시간·도면). 구분이 신규제작, 개선(개조), 도색이고 일자가 계약 시작일 이후일 때만 나온다. */
   function contractBox(d, it, getKind, getDate) {
@@ -259,7 +264,7 @@
       if (id && (!it || !it.canEdit)) { body.replaceChildren(UI.empty('고칠 수 있는 건을 찾지 못했습니다.', 'notfound')); return; }
       const v = it || Store.draftGet('pallet') || {};
       let kind = v.kind && KINDS.includes(v.kind) ? v.kind : '';
-      let cbox = null;
+      let cbox = null, relabel = null;
       const kindSeg = h('div', { class: 'tabs', role: 'tablist', 'aria-label': '구분' });
       const catBox = h('div');
       const catVal = () => (catBox.querySelector('[name=category]') || {}).value || val('category');
@@ -269,7 +274,7 @@
         const opts = list.includes(cur) || !cur ? list : list.concat([cur]);
         catBox.replaceChildren(UI.field('분류', opts.length ? UI.select('category', opts, cur, '선택') : h('input', { name: 'category', value: cur })));
       };
-      const drawKind = (reset) => { drawCat(reset); kindSeg.replaceChildren(...KINDS.map((k) => h('button', { type: 'button', class: 'tab' + (k === kind ? ' on' : ''), role: 'tab', 'aria-selected': String(k === kind), onclick: () => { if (k === kind) return; kind = k; drawKind(true); saveDraft(); } }, k))); if (cbox) cbox.refresh(); };
+      const drawKind = (reset) => { drawCat(reset); kindSeg.replaceChildren(...KINDS.map((k) => h('button', { type: 'button', class: 'tab' + (k === kind ? ' on' : ''), role: 'tab', 'aria-selected': String(k === kind), onclick: () => { if (k === kind) return; kind = k; drawKind(true); saveDraft(); } }, k))); if (cbox) cbox.refresh(); if (relabel) relabel(); };
       const val = (k) => v[k] || '';
       drawKind();
       const form = h('form', { class: 'narrow write-form' });
@@ -277,7 +282,7 @@
       const keepBefore = it ? it.beforePhotos.slice() : [], keepAfter = it ? it.afterPhotos.slice() : [];
       const before = PhotoPicker(Math.max(0, 3 - keepBefore.length), '개선 전 사진', null, { file: true });
       const after = PhotoPicker(Math.max(0, 3 - keepAfter.length), '개선 후 사진', null, { file: true });
-      const kept = (ids, kindName) => (ids.length ? h('div', { class: 'field' }, h('span', { class: 'field-label' }, '등록된 ' + (kindName === 'before' ? '개선 전' : '개선 후') + ' 사진'),
+      const kept = (ids, kindName) => (ids.length ? h('div', { class: 'field' }, h('span', { class: 'field-label', 'data-kept': kindName }, '등록된 사진'),
         h('div', { class: 'picker-row' }, ids.map((fid) => h('div', { class: 'picker-item' }, UI.isFileToken(fid) ? h('span', { class: 'file-tile' }, h('b', null, 'FILE'), h('small', null, UI.fileInfo(fid).name)) : h('img', { src: UI.thumbUrl(fid), alt: '등록된 사진' }),
           h('button', { type: 'button', class: 'picker-x', 'aria-label': '사진 빼기', onclick: async () => {
             if (!confirm('이 사진을 뺄까요?')) return;
@@ -305,6 +310,19 @@
             UI.field('완료일', h('input', { name: 'doneDate', type: 'date', value: val('doneDate') })),
             UI.field('현황', UI.select('progress', ['진행중', '완료'], val('progress'), '선택')))),
         h('div', { class: 'submit-bar' }, submit), progress);
+      relabel = () => {
+        const w = words(kind);
+        [['before', before], ['after', after]].forEach(([k, picker]) => {
+          const area = form.elements[k];
+          area.closest('.field').querySelector('.field-label').textContent = w[k] + ' 내용';
+          area.placeholder = w[k + 'Hint'];
+          const label = picker.el.querySelector('.field-label');
+          label.textContent = label.textContent.replace(/^.*(?= \(최대)/, w[k] + ' 사진');
+          const old = form.querySelector('[data-kept=' + k + ']');
+          if (old) old.textContent = '등록된 ' + w[k] + ' 사진';
+        });
+      };
+      relabel();
       const collect = () => { const o = { kind }; new FormData(form).forEach((x, k) => { o[k] = x; }); return o; };
       const saveDraft = () => { if (!id) Store.draftSet('pallet', collect()); };
       form.addEventListener('input', saveDraft);
@@ -315,7 +333,7 @@
         e.preventDefault();
         if (!kind) { UI.toast('구분(신규제작, 개선(개조), 보수, 도색)을 골라 주세요.', true); return; }
         const total = (kind === '보수' ? keepBefore.length + before.files.length : 0) + keepAfter.length + after.files.length;
-        if (!total) { UI.toast(kind === '보수' ? '사진을 1장 이상 올려 주세요.' : '완료 사진(개선 후 사진)을 1장 이상 올려 주세요.', true); return; }
+        if (!total) { UI.toast(kind === '보수' ? '사진을 1장 이상 올려 주세요.' : '완료 사진(' + words(kind).after + ' 사진)을 1장 이상 올려 주세요.', true); return; }
         const bad = cbox.validate();
         if (bad) { UI.toast(bad, true); return; }
         submit.disabled = true;
