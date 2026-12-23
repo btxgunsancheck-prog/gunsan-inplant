@@ -109,18 +109,23 @@
     const ySel = h('select', { 'aria-label': '연도' }, ...[2027, 2028, 2029].map((y) => h('option', { value: String(y), selected: String(y) === year }, y + '년')));
     const chk = h('input', { type: 'checkbox' });
     const body = h('div', null, UI.skeleton(5));
-    app.replaceChildren(UI.hero('작업 시간 분석', '등급별 평균 공수와 공수당 단가입니다. 다음 해 단가를 정할 때 참고하세요.'),
+    app.replaceChildren(UI.hero('작업 시간 분석', '구분별 평균 공수입니다. 다음 해 단가를 정할 때 참고하세요.'),
       h('section', { class: 'section' }, h('div', { class: 'wrap wide' }, menu('/pallet/analysis'),
         h('div', { class: 'toolbar no-print wrap-row' }, ySel, h('label', { class: 'pal-chk' }, chk, '등급이 섞이지 않은 건만 보기')), body)));
     const load = () => Api.call('palletAnalysis', { year, singleOnly: single }).then((d) => {
       if (!alive()) return;
-      body.replaceChildren(h('table', { class: 'pal-table' },
-        h('thead', null, h('tr', null, ...['구분', '등급', '건수', '수량', '공수(h)', '대당 공수', '특근 공수', '단가', '공수당 단가'].map((c) => h('th', null, c)))),
-        h('tbody', null, ...(d.rows.length ? d.rows.map((r) => h('tr', null, h('td', null, r.kind), h('td', null, r.grade + ' · ' + GRADE_NAME[r.grade]),
-          h('td', { class: 'num' }, r.cases + (r.mixedCases ? '(추정 ' + r.mixedCases + ')' : '')), h('td', { class: 'num' }, r.qty), h('td', { class: 'num' }, r.hours),
-          h('td', { class: 'num' }, r.hoursPerUnit), h('td', { class: 'num' }, r.special), h('td', { class: 'num' }, won(r.priceBase)), h('td', { class: 'num' }, won(r.pricePerHour))))
-          : [h('tr', null, h('td', { colspan: 9 }, '이 해에 분석할 건이 없습니다.'))]))),
-        h('p', { class: 'sub' }, '공수 = 인원 x 작업 시간(점심·쉬는 시간 제외). 한 건에 여러 등급이 섞이면 단가 비율로 공수를 나누고 "추정"으로 셉니다. 단가는 설계비를 뺀 제작·도색 단가 기준입니다.'));
+      // 구분마다 표를 따로 둔다. 신규제작·도색은 등급별(단가 포함), 개선(개조)·보수는 분류별(공수만).
+      const num = (v) => h('td', { class: 'num' }, v);
+      const table = (title, heads, rows) => [h('h3', null, title), h('table', { class: 'pal-table' },
+        h('thead', null, h('tr', null, ...heads.map((c) => h('th', null, c)))),
+        h('tbody', null, ...(rows.length ? rows : [h('tr', null, h('td', { colspan: heads.length }, '이 해에 분석할 건이 없습니다.'))])))];
+      const graded = (kind) => table(kind, ['등급', '건수', '수량', '공수(h)', '대당 공수', '특근 공수', '단가', '공수당 단가'],
+        d.rows.filter((r) => r.kind === kind).map((r) => h('tr', null, h('td', null, r.grade + ' · ' + GRADE_NAME[r.grade]),
+          num(r.cases + (r.mixedCases ? '(추정 ' + r.mixedCases + ')' : '')), num(r.qty), num(r.hours), num(r.hoursPerUnit), num(r.special), num(won(r.priceBase)), num(won(r.pricePerHour)))));
+      const work = (kind) => table(kind, ['분류', '건수', '수량', '공수(h)', '대당 공수', '특근 공수'],
+        (d.work || []).filter((r) => r.kind === kind).map((r) => h('tr', null, h('td', null, r.category), num(r.cases), num(r.qty), num(r.hours), num(r.hoursPerUnit), num(r.special))));
+      body.replaceChildren(...graded('신규제작'), ...work('개선(개조)'), ...work('보수'), ...graded('도색'),
+        h('p', { class: 'sub' }, '공수 = 인원 x 작업 시간(점심·쉬는 시간 제외). 한 건에 여러 등급이 섞이면 단가 비율로 공수를 나누고 "추정"으로 셉니다. 단가는 설계비를 뺀 제작·도색 단가 기준입니다. 개선(개조)·보수는 계약에 없어 단가 없이 분류별 공수만 봅니다.'));
     }, (e) => { if (alive()) body.replaceChildren(UI.error(e.message, load)); });
     ySel.onchange = () => { year = ySel.value; load(); };
     chk.onchange = () => { single = chk.checked; load(); };

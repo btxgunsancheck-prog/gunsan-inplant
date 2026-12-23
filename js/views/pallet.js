@@ -6,6 +6,7 @@
   /* 연간계약(2026-12-21): 등급별 수량과 작업 시간을 같은 실적에 받아 KPI 건수와 계약 정산을 따로 모은다. 정산월은 26일~다음 달 25일. */
   const GRADE_NAME = { A: '구조물', B: '3단 이상', C: '평대차 대형·2단', D: '1단·평대차', E: '부분품' };
   const CGRADES = { 신규제작: ['A', 'B', 'C', 'D', 'E'], 도색: ['A', 'B', 'C', 'D'] };
+  const WORK_KINDS = ['개선(개조)', '보수']; /* 계약 제외: 수량과 작업 시간만 남긴다 */
   const DOW = ['일', '월', '화', '수', '목', '금', '토'];
   const toMin = (s) => { const [a, b] = String(s).split(':'); return Number(a) * 60 + Number(b); };
   const overlap = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
@@ -46,7 +47,9 @@
   function contractLine(it, done) {
     const c = it.contract;
     if (!c) return null;
-    const parts = [itemsText(c.lines), '공수 ' + c.hours + 'h' + (c.times.some((t) => t.sp) ? '(특근 포함)' : ''), c.ym ? '정산 ' + c.ym.replace('-', '년 ') + '월' : '정산 대상 아님'];
+    const work = WORK_KINDS.includes(c.kind);
+    const parts = [work ? '수량 ' + c.lines[0].qty + '대' : itemsText(c.lines), '공수 ' + c.hours + 'h' + (c.times.some((t) => t.sp) ? '(특근 포함)' : '')];
+    if (!work) parts.push(c.ym ? '정산 ' + c.ym.replace('-', '년 ') + '월' : '정산 대상 아님');
     if (c.ym && c.amount !== undefined) parts.push(won(c.amount));
     const boss = c.amount !== undefined;
     if (!boss && c.designPending && c.kind !== '도색') parts.push('설계비 팀장 확인 대기');
@@ -55,7 +58,7 @@
       try { const r = await Api.call('palletDwgFile', { id: it.id, fileId: f.id }); UI.saveBytes([UI.fromBase64(r.data)], r.name); } catch (err) { UI.toast(err.message, true); }
       b.disabled = false;
     } }, '도면 ' + f.name));
-    return h('div', { class: 'pal-contract' }, h('p', { class: 'sub' }, '계약 · ' + parts.join(' · ')), boss && c.kind !== '도색' ? designControl(it, c, done) : null, dl.length ? h('div', { class: 'row-btns no-print' }, ...dl) : null);
+    return h('div', { class: 'pal-contract' }, h('p', { class: 'sub' }, (work ? '작업 · ' : '계약 · ') + parts.join(' · ')), boss && c.kind !== '도색' ? designControl(it, c, done) : null, dl.length ? h('div', { class: 'row-btns no-print' }, ...dl) : null);
   }
 
   const photoRow = (ids) => (ids.length ? UI.attachments(ids) : h('p', { class: 'sub' }, '사진 없음'));
@@ -136,7 +139,7 @@
     ? { before: '시방서', after: '제작', beforeHint: '예: 타이어 적재대차 2단, 적재하중 500kg', afterHint: '예: 시방서대로 2대 제작 완료' }
     : { before: '개선 전', after: '개선 후', beforeHint: '예: 굴착기 엔진 투입대차 바퀴 불량', afterHint: '예: 불량 바퀴 교체 완료' });
 
-  /* 계약 항목(등급·수량·작업 시간·도면). 구분이 신규제작, 개선(개조), 도색이고 일자가 계약 시작일 이후일 때만 나온다. */
+  /* 수량·작업 시간 상자. 신규제작·도색은 계약 항목(등급, 도면)이 함께 나오고, 개선(개조)·보수는 수량과 작업 시간만 받는다. */
   function contractBox(d, it, getKind, getDate) {
     const cfg = d.contract || { start: '2026-12-26', holidays: [], companyDays: [] };
     const isWork = (dt) => { const w = dowOf(dt); return w !== 0 && w !== 6 && !cfg.holidays.includes(dt) && !cfg.companyDays.includes(dt.slice(5)); };
@@ -151,21 +154,28 @@
     const el = h('div', { class: 'pal-contract-box' });
     const linesBox = h('div'), spanBox = h('div'), rowsBox = h('div'), dwgBox = h('div'), totalBox = h('p', { class: 'sub' }), warn = h('p', { class: 'form-error', role: 'alert' });
     const dwgInput = h('input', { type: 'file', accept: '.dwg,.dxf', multiple: true, 'aria-label': '도면 파일' });
-    const active = () => !!CGRADES[getKind()];
+    const isWorkOnly = () => WORK_KINDS.includes(getKind());
+    const active = () => !!CGRADES[getKind()] || isWorkOnly();
     const early = () => getDate() < cfg.start;
     // 예전에 수량·시간 없이 올린 건을 고칠 때는 비워 둬도 된다.
-    const skip = () => !!it && !c0 && early() && !rows.length;
-    const designOn = () => getKind() !== '도색';
+    const skip = () => !!it && !c0 && (early() || isWorkOnly()) && !rows.length;
+    const designOn = () => getKind() === '신규제작';
     const fromCat = /^([A-E])등급/.exec((it && it.category) || '');
 
     function drawLines() {
       const kind = getKind(), grades = CGRADES[kind] || [];
+      const qtyInput = (l) => h('input', { type: 'number', min: 1, max: 999, value: l.qty, 'aria-label': '수량', onchange: (e) => { l.qty = Number(e.target.value) || 0; total(); } });
+      if (isWorkOnly()) {
+        lines = [{ grade: '', qty: lines.length ? lines[0].qty : 1 }];
+        linesBox.replaceChildren(h('div', { class: 'pal-line' }, qtyInput(lines[0]), h('span', { class: 'sub' }, '대')));
+        return;
+      }
       lines.forEach((l) => { if (l.grade && !grades.includes(l.grade)) l.grade = grades.length === 1 ? grades[0] : ''; });
       if (!lines.length && grades.length) lines.push({ grade: grades.length === 1 ? grades[0] : (fromCat && grades.includes(fromCat[1]) ? fromCat[1] : ''), qty: 1 });
       linesBox.replaceChildren(...lines.map((l, i) => h('div', { class: 'pal-line' },
         h('select', { 'aria-label': '등급', onchange: (e) => { l.grade = e.target.value; } },
           h('option', { value: '' }, '등급 선택'), ...grades.map((g) => h('option', { value: g, selected: g === l.grade }, g + ' · ' + GRADE_NAME[g]))),
-        h('input', { type: 'number', min: 1, max: 999, value: l.qty, 'aria-label': '수량', onchange: (e) => { l.qty = Number(e.target.value) || 0; total(); } }), h('span', { class: 'sub' }, '대'),
+        qtyInput(l), h('span', { class: 'sub' }, '대'),
         lines.length > 1 ? h('button', { class: 'btn ghost mini', type: 'button', onclick: () => { lines.splice(i, 1); drawLines(); total(); } }, '빼기') : null)),
         ...(grades.length > 1 ? [h('button', { class: 'btn ghost mini', type: 'button', onclick: () => { lines.push({ grade: '', qty: 1 }); drawLines(); } }, '+ 등급 줄 추가')] : []));
     }
@@ -241,11 +251,11 @@
       host.hidden = false;
       el.hidden = !on;
       if (!on) return;
-      el.querySelector('#pal-ym').textContent = early()
+      el.querySelector('#pal-ym').textContent = isWorkOnly() ? getKind() + '은(는) 계약 정산에 들어가지 않습니다.' : early()
         ? cfg.start + ' 전 일자는 정산에 들어가지 않습니다.'
         : '정산월: ' + settleMonth(getDate()).replace('-', '년 ') + '월';
       const make = getKind() === '신규제작';
-      el.querySelector('[data-h=qty]').textContent = (make ? '분류·제작 수량' : '분류·작업 수량');
+      el.querySelector('[data-h=qty]').textContent = (make ? '분류·제작 수량' : isWorkOnly() ? '작업 수량' : '분류·작업 수량');
       el.querySelector('[data-h=time]').textContent = make ? '제작 시작·종료 시간' : '작업 시작·종료 시간';
       drawLines();
       if (!rows.length) { sDate.value = eDate.value = getDate(); } // 넣은 줄이 없으면 일자를 따라간다
@@ -260,7 +270,7 @@
       },
       validate() {
         if (!active() || skip()) return '';
-        if (!lines.length || lines.some((l) => !l.grade)) return '등급을 골라 주세요.';
+        if (!isWorkOnly() && (!lines.length || lines.some((l) => !l.grade))) return '등급을 골라 주세요.';
         if (lines.some((l) => !(l.qty >= 1))) return '수량을 입력해 주세요.';
         if (!rows.length) return '작업 시간은 필수입니다. 시작·종료·인원을 넣고 "넣기"를 눌러 주세요.';
         if (rows.some((r) => r.on === null)) return '주말·휴일 줄마다 "특근했음" 또는 "특근 안 함"을 골라 주세요.';
