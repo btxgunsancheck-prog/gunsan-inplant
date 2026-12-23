@@ -6,7 +6,7 @@ const KpiData = (() => {
   const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
   const SUM = new Set(['S1', 'S1_사고', 'S1_아차', 'S2', 'Q2', 'Q3_신규', 'Q3_개선', 'Q3_보수', 'Q3_도색', 'D1', 'D2', 'C1_팔레트', 'C1_Lay-out', 'C1_운영']);
   const PCT = new Set(['P1', 'P3', 'C2_품목', 'C2_금액']);
-  const JUDGE = { G: ['달성', 'good'], Y: ['주의', 'warn'], R: ['미달', 'bad'] };
+  const JUDGE = { G: ['달성', 'good'], Y: ['근접', 'warn'], R: ['미달', 'bad'] };
   const COLORS = ['#0B2282', '#E0651E', '#0F9D8A', '#9A5BC4'];
   const DEPT_COLORS = { 물류1직: '#2F5BD0', 물류2직: '#E0651E', 물류3직: '#0F9D8A', 물류4직: '#9A5BC4' };
   const GRAY = '#3a3a3c';
@@ -363,7 +363,7 @@ const KpiData = (() => {
       }));
   }
 
-  /* 달성 비율 집계: 지정 월에 판정이 있는 지표 중 달성·주의·미달 비율 */
+  /* 달성 비율 집계: 지정 월에 판정이 있는 지표 중 달성·근접·미달 비율 */
   function judgeCount(T, dept, mon, tab) {
     const c = { G: 0, Y: 0, R: 0 };
     METRICS.filter((m) => !m.teamOnly && (!tab || m.tab === tab)).forEach((m) => m.keys.forEach(([key]) => {
@@ -376,7 +376,7 @@ const KpiData = (() => {
     const total = c.G + c.Y + c.R;
     const card = (k, icon, label) => h('div', { class: 'sum-card ' + JUDGE[k][1] }, h('span', { class: 'sum-ico' }, UI.icon(icon)),
       h('div', null, h('p', null, label), h('strong', null, UI.num(total ? UI.pct(c[k], total) : null, '%')), h('span', { class: 'sub' }, c[k] + '개 지표')));
-    return h('div', { class: 'sum-cards' }, card('G', 'trophy', '달성'), card('Y', 'warn', '주의'), card('R', 'clock', '미달'));
+    return h('div', { class: 'sum-cards' }, card('G', 'trophy', '달성'), card('Y', 'warn', '근접'), card('R', 'clock', '미달'));
   }
   /* 직별·팀 전체 현황은 마감이 끝난 달만 보여 준다. 선택한 월은 두 화면이 함께 쓴다. */
   let pickedMon = null;
@@ -627,7 +627,7 @@ const KpiData = (() => {
         const c = judgeCount(T, x, sm);
         const pct = UI.pct(c.G, c.G + c.Y + c.R);
         return h('a', { class: 'sum-card good', href: '#/kpi/' + x.charAt(2) }, h('span', { class: 'sum-ico' }, UI.icon('chart')),
-          h('div', null, h('p', null, x + ' ' + sm + '월'), h('strong', null, UI.num(pct, '%')), h('span', { class: 'sub' }, '달성 ' + c.G + ' · 주의 ' + c.Y + ' · 미달 ' + c.R)));
+          h('div', null, h('p', null, x + ' ' + sm + '월'), h('strong', null, UI.num(pct, '%')), h('span', { class: 'sub' }, '달성 ' + c.G + ' · 근접 ' + c.Y + ' · 미달 ' + c.R)));
       }));
       /* 휴대폰: 월을 골라 지표별 카드로 본다 */
       let mon = cur;
@@ -653,7 +653,7 @@ const KpiData = (() => {
       };
       paintM();
       requestAnimationFrame(() => { chips.scrollLeft = chips.scrollWidth; });
-      /* 직별 화면과 같은 구성: 직 선택, 달성·주의·미달 카드, 월별 추이와 항목별 비율을 맨 위에 둔다. */
+      /* 직별 화면과 같은 구성: 직 선택, 달성·근접·미달 카드, 월별 추이와 항목별 비율을 맨 위에 둔다. */
       const deptTabs = d.depts.filter((x) => /^물류[1-4]직$/.test(x));
       /* 카드와 그래프는 마감이 끝난 달만, 선택한 월 기준으로 보여 준다(아래 표는 마감 작업용이라 전체 월을 보여 준다). */
       const list = closedList(T);
