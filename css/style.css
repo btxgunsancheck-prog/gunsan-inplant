@@ -617,12 +617,13 @@ a.sum-card:hover { text-decoration: none; transform: translateY(-2px); }
 .count { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .rate-bar span { animation: none; } }
 
-/* 휴대폰 하단 탭(2026-11-14): 홈, 작성, QR점검, KPI, 전체. PC에서는 보이지 않는다. */
+/* 휴대폰 하단 탭(2026-11-14, 2026-12-23 구성 변경은 nav.js). PC에서는 보이지 않는다. */
 .tabbar { display: none; }
 @media (max-width: 833px) {
   .tabbar:not([hidden]) { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
     height: calc(60px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
     background: rgba(255, 255, 255, 0.96); border-top: 1px solid var(--line); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  .tabbar.six:not([hidden]) { grid-template-columns: repeat(6, 1fr); }
   .tab-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 0; padding: 0; border: 0; background: none;
     color: var(--text-sub); font: inherit; font-size: 11px; font-weight: 600; text-decoration: none; cursor: pointer; }
   .tab-item .ico { width: 23px; height: 23px; }

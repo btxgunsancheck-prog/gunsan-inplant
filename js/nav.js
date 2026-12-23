@@ -176,6 +176,7 @@ const Nav = (() => {
 
   function drawMobile() {
     const root = document.getElementById('mobile-menu');
+    delete root.dataset.sub;
     const list = h('div', { class: 'm-list' }, items.map((m, i) => h('button', {
       class: 'm-big', type: 'button', style: 'animation-delay:' + i * 40 + 'ms', onclick: () => drawSub(m)
     }, m.label)));
@@ -184,6 +185,7 @@ const Nav = (() => {
 
   function drawSub(m) {
     const root = document.getElementById('mobile-menu');
+    root.dataset.sub = m.key;
     const sub = h('div', { class: 'm-list m-sub' },
       h('button', { class: 'm-back', type: 'button', onclick: drawMobile, 'aria-label': '뒤로' }, '뒤로'),
       m.first.map((l) => h('a', { class: 'm-big', href: l.href }, l.label)),
@@ -220,10 +222,19 @@ const Nav = (() => {
     const u = App.user;
     return UI.has('KPI_VIEW_ALL') || !/^물류[1-4]직$/.test(u.dept) ? '#/kpi/team' : '#/kpi/' + u.dept.charAt(2);
   }
+  /* 하단 '소식': 전체 화면 메뉴의 소식 칸을 바로 연다. 다시 누르면 닫는다. */
+  function toggleNews() {
+    const root = document.getElementById('mobile-menu');
+    if (!root.hidden && root.dataset.sub === 'news') { setMobile(false); return; }
+    setMobile(true);
+    drawSub(items.find((m) => m.key === 'news'));
+  }
   function drawTabbar() {
     const bar = document.getElementById('tabbar');
     const exec = UI.has('VIEW_EXEC');
     const tab = (key, href, icon, label) => h('a', { class: 'tab-item', href, dataset: { tab: key } }, UI.icon(icon), h('span', null, label));
+    const button = (key, icon, label, aria, onclick) => h('button', { class: 'tab-item', type: 'button', dataset: { tab: key }, 'aria-label': aria, onclick }, UI.icon(icon), h('span', null, label));
+    bar.classList.remove('six');
     if (UI.has('OTHER')) {
       bar.replaceChildren(tab('home', '#/', 'home', '홈'), tab('notice', '#/board/notice', 'megaphone', '공지'), tab('kpi', '#/kpi/team', 'chart', 'KPI'), tab('library', '#/library', 'folder', '자료실'));
       bar.hidden = false;
@@ -236,13 +247,20 @@ const Nav = (() => {
       markTab();
       return;
     }
-    bar.replaceChildren(
+    /* 2026-12-23: 홈, 소식, 팔레트, 실적작성, QR점검, 전체. 열람 전용 계정은 작성할 수 없어 홈, 소식, QR점검, KPI, 전체. */
+    bar.replaceChildren(...[
       tab('home', '#/', 'home', '홈'),
-      exec ? tab('notice', '#/board/notice', 'megaphone', '공지')
-        : UI.hasAny(['PALLET_WRITE', 'ADMIN']) ? tab('pallet', '#/pallet/new', 'box', '팔레트 실적작성') : tab('pallet', '#/pallet', 'box', '팔레트 실적'),
+      button('news', 'megaphone', '소식', '소식 메뉴', toggleNews),
+      exec ? null : tab('pallet', UI.hasAny(['PALLET_WRITE', 'ADMIN']) ? '#/pallet/new' : '#/pallet', 'box', '팔레트'),
+      exec ? null : tab('write', '#/kpi/write', 'edit', '실적작성'),
       tab('qr', '#/qr', 'qr', 'QR점검'),
-      tab('kpi', kpiHref(), 'chart', 'KPI'),
-      h('button', { class: 'tab-item', type: 'button', 'aria-label': '전체 메뉴', onclick: () => setMobile(document.getElementById('mobile-menu').hidden) }, UI.icon('list'), h('span', null, '전체')));
+      exec ? tab('kpi', kpiHref(), 'chart', 'KPI') : null,
+      button('all', 'list', '전체', '전체 메뉴', () => {
+        const root = document.getElementById('mobile-menu');
+        if (!root.hidden && root.dataset.sub === 'news') drawMobile(); else setMobile(root.hidden);
+      })
+    ].filter(Boolean));
+    bar.classList.toggle('six', !exec);
     bar.hidden = false;
     markTab();
   }
@@ -250,7 +268,7 @@ const Nav = (() => {
     const bar = document.getElementById('tabbar');
     if (!bar || bar.hidden) return;
     const p = Router.path().split('?')[0];
-    const key = p === '/' ? 'home' : p.startsWith('/kpi/best') ? 'best' : p.startsWith('/kpi/write') ? 'write' : p.startsWith('/pallet') ? 'pallet' : p.startsWith('/board/notice') ? 'notice' : p === '/qr' ? 'qr' : p.startsWith('/kpi') ? 'kpi' : '';
+    const key = p === '/' ? 'home' : p.startsWith('/kpi/best') ? 'best' : p.startsWith('/kpi/write') ? 'write' : p.startsWith('/pallet') ? 'pallet' : p.startsWith('/board/notice') && bar.querySelector('[data-tab="notice"]') ? 'notice' : p.startsWith('/board') || p.startsWith('/plan') ? 'news' : p === '/qr' ? 'qr' : p.startsWith('/kpi') ? 'kpi' : '';
     bar.querySelectorAll('[data-tab]').forEach((a) => a.classList.toggle('on', a.dataset.tab === key));
   }
 
