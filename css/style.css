@@ -1664,3 +1664,21 @@ table.sot-grid .sot-q { text-align: left; }
 
 .pal-design { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
 .pal-design input { width: auto !important; }
+
+/* 선택 칸·날짜 칸 정렬(2026-12-23) */
+.toolbar input[type=date], .toolbar input[type=month] { flex: 1 0 150px; }
+.pal-chk input[type=checkbox], .toolbar.wrap-row .pal-chk input[type=checkbox] { flex: none; width: 20px !important; max-width: 20px; height: 20px; }
+@media (max-width: 600px) {
+  /* 여러 칸이 있는 줄은 두 칸씩 같은 폭으로, 홀수로 남는 마지막 칸은 한 줄 전체 */
+  .toolbar.wrap-row > * { flex: 1 1 calc(50% - 8px) !important; max-width: none !important; min-width: 0; }
+  .toolbar.wrap-row > .pc-only { display: none; }
+  .toolbar.wrap-row > .check, .toolbar.wrap-row > .pal-chk { flex-basis: 100% !important; }
+  .mh-capa-row > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .pal-price { table-layout: fixed; width: 100%; }
+  .pal-price th, .pal-price td { padding: 6px 4px; word-break: keep-all; vertical-align: top; }
+  .pal-price tr > :first-child { width: 64px; }
+  .pal-table.pal-price input { width: 100%; padding: 0 2px !important; font-size: 13px !important; text-align: right; -moz-appearance: textfield; }
+  .pal-price input::-webkit-inner-spin-button, .pal-price input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .pal-price small { display: block; font-size: 10px; }
+  .pal-table:not(.pal-price) { display: block; overflow-x: auto; white-space: nowrap; }
+}

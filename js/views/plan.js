@@ -48,7 +48,7 @@
       const totals = Plan.LINES.map((l, i) => Object.values(p.days).reduce((s, v) => s + v[i], 0));
       const all = totals.reduce((a, b) => a + b, 0);
       fill(body,
-        h('div', { class: 'toolbar month-pick no-print' }, sel, uploadBtn(), h('a', { class: 'btn ghost', href: '#/board/plan/' + p.postId }, '게시글 보기'), source(p, load), h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => window.print() }, '인쇄')),
+        h('div', { class: 'toolbar month-pick no-print wrap-row' }, sel, uploadBtn(), h('a', { class: 'btn ghost', href: '#/board/plan/' + p.postId }, '게시글 보기'), source(p, load), h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => window.print() }, '인쇄')),
         h('div', { class: 'plan-totals' }, [h('div', { class: 'plan-total all' }, h('span', { class: 'sub' }, '합계'), h('strong', null, all + '대'))]
           .concat(Plan.LINES.map((l, i) => h('div', { class: 'plan-total' }, h('span', { class: 'sub' }, l.label), h('strong', null, totals[i] + '대'))))),
         Plan.calendar(p),

@@ -163,7 +163,7 @@
       const offDate = h('input', { type: 'date', min: d.today, value: d.today, 'aria-label': '휴무 날짜' });
       const targets = d.canAdmin ? PEOPLE.concat(['전체']) : d.mySlots;
       const offTarget = h('select', { 'aria-label': '휴무 대상' }, targets.map((s) => h('option', { value: s }, s === '전체' ? '전체(점검 없는 날)' : slotName(s) + (d.people[s] ? ' ' + d.people[s].name : ''))));
-      const offForm = targets.length ? h('div', { class: 'toolbar' }, offDate, offTarget, h('button', { type: 'button', class: 'btn ghost', onclick: () => setOff(offDate.value, offTarget.value, true) }, '휴무 등록')) : null;
+      const offForm = targets.length ? h('div', { class: 'toolbar wrap-row' }, offDate, offTarget, h('button', { type: 'button', class: 'btn ghost', onclick: () => setOff(offDate.value, offTarget.value, true) }, '휴무 등록')) : null;
 
       let config = null;
       if (d.canAdmin) {

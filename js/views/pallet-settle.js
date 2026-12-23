@@ -95,7 +95,7 @@
         try { await Api.call('palletPriceSave', { from: from.value, prices }); UI.toast('단가를 저장했습니다.'); load(); } catch (e) { UI.toast(e.message, true); save.disabled = false; }
       };
       body.replaceChildren(
-        h('table', { class: 'pal-table' }, h('thead', null, h('tr', null, h('th', null, '등급'), ...items.map((i) => h('th', null, i + '비(원)')))), h('tbody', null, ...rowsEl)),
+        h('table', { class: 'pal-table pal-price' }, h('thead', null, h('tr', null, h('th', null, '등급'), ...items.map((i) => h('th', null, i + '비(원)')))), h('tbody', null, ...rowsEl)),
         h('p', { class: 'sub' }, '표의 숫자는 지금 적용 중인 단가입니다. 바꾸고 싶은 칸만 고친 뒤 적용 시작일을 정하세요. 신규제작은 설계비+제작비, 부분품은 E등급, 도색은 도색비로 정산합니다.'),
         h('div', { class: 'row-btns' }, UI.field('적용 시작일', from), save));
     }, (e) => { if (alive()) body.replaceChildren(UI.error(e.message, load)); });
