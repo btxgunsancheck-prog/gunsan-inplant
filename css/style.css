@@ -1682,3 +1682,5 @@ table.sot-grid .sot-q { text-align: left; }
   .pal-price small { display: block; font-size: 10px; }
   .pal-table:not(.pal-price) { display: block; overflow-x: auto; white-space: nowrap; }
 }
+/* 표 바로 아래 입력 줄(SOT 휴무 등록)은 표와 띄운다. */
+.table-scroll + .toolbar { margin-top: 14px; }
