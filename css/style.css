@@ -1515,12 +1515,12 @@ html { min-height: 100%; background: #F2F3F5; }
 .gal-count { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 14px; background: rgba(0, 0, 0, 0.55); padding: 4px 12px; border-radius: 999px; }
 
 /* 사진이 아닌 첨부 파일(2026-12-17) */
-.attach { display: grid; gap: 10px; }
-.file-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.file-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 8px 14px 8px 8px; border: 1px solid var(--line); border-radius: 12px; background: #f6f8fd; color: var(--text); text-decoration: none; font-size: 14px; }
+.attach { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.file-list { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.file-chip { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; padding: 8px 14px 8px 8px; border: 1px solid var(--line); border-radius: 12px; background: #f6f8fd; color: var(--text); text-decoration: none; font-size: 14px; }
 .file-chip:hover { border-color: var(--accent); }
 .file-chip b, .file-tile b { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 28px; padding: 0 6px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 11px; letter-spacing: 0.5px; flex: none; }
-.file-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-chip span { min-width: 0; overflow-wrap: anywhere; }
 .picker-item.picker-file, .picker-item:has(.file-tile) { display: flex; align-items: center; justify-content: center; }
 .file-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; padding: 6px; text-align: center; }
 .file-tile small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 11px; color: var(--text-sub); word-break: break-all; }
