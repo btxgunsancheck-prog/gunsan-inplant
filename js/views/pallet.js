@@ -214,10 +214,10 @@
           : h('input', { type: 'checkbox', checked: r.on, 'aria-label': '근무했음', onchange: (e) => { r.on = e.target.checked; upd(); } });
         const out = h('div', { class: 'pal-trow' + (r.off ? ' off' : '') },
           h('label', { class: 'pal-chk' }, r.off ? null : chk, h('b', null, dayLabel(r.date)), r.off ? h('span', { class: 'chip warn mini' }, '주말·휴일') : null, r.off ? chk : null),
-          h('input', { type: 'time', value: r.start, 'aria-label': '시작', onchange: (e) => { r.start = e.target.value; upd(); } }), h('span', null, '~'),
-          h('input', { type: 'time', value: r.end, 'aria-label': '종료', onchange: (e) => { r.end = e.target.value; upd(); } }),
-          h('input', { type: 'number', min: 1, max: 99, value: r.people, 'aria-label': '인원', onchange: (e) => { r.people = Number(e.target.value) || 0; upd(); } }), h('span', { class: 'sub' }, '명'),
-          net, h('button', { class: 'btn ghost mini', type: 'button', onclick: () => { rows.splice(i, 1); drawRows(); } }, '빼기'));
+          h('input', { type: 'time', class: 'pal-st', value: r.start, 'aria-label': '시작', onchange: (e) => { r.start = e.target.value; upd(); } }), h('span', { class: 'pal-sep' }, '~'),
+          h('input', { type: 'time', class: 'pal-en', value: r.end, 'aria-label': '종료', onchange: (e) => { r.end = e.target.value; upd(); } }),
+          h('span', { class: 'pal-pp' }, h('input', { type: 'number', min: 1, max: 99, value: r.people, 'aria-label': '인원', onchange: (e) => { r.people = Number(e.target.value) || 0; upd(); } }), h('span', { class: 'sub' }, '명')),
+          net, h('button', { class: 'btn ghost mini pal-del', type: 'button', onclick: () => { rows.splice(i, 1); drawRows(); } }, '빼기'));
         upd();
         return out;
       }));
@@ -243,7 +243,10 @@
       linesBox,
       h('h4', { 'data-h': 'time' }, '작업 시작·종료 시간'),
       h('p', { class: 'sub' }, '시작·종료·인원을 넣고 "넣기"를 눌러 주세요(필수). 여러 대도 전체 시간을 한 번만 넣습니다.'),
-      h('div', { class: 'pal-span' }, sDate, sTime, h('span', null, '~'), eDate, eTime, ppl, h('span', { class: 'sub' }, '명'), h('button', { class: 'btn', type: 'button', onclick: expand }, '넣기')),
+      h('div', { class: 'pal-span' },
+        h('div', { class: 'pal-dt' }, h('span', { class: 'sub' }, '시작'), sDate, sTime),
+        h('div', { class: 'pal-dt' }, h('span', { class: 'sub' }, '종료'), eDate, eTime),
+        h('div', { class: 'pal-dt pal-dt-ppl' }, h('span', { class: 'sub' }, '인원'), ppl, h('span', { class: 'sub' }, '명'), h('button', { class: 'btn', type: 'button', onclick: expand }, '넣기'))),
       warn, rowsBox, totalBox, dwgBox, h('p', { class: 'sub', id: 'pal-ym' }));
     const host = h('div', { class: 'pal-contract-host' }, el);
     function refresh() {
