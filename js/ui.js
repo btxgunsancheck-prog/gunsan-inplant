@@ -138,7 +138,8 @@ const UI = {
   /* 첨부 표시: 사진은 드라이브 ID만, 사진이 아닌 파일은 'f|ID|이름'. */
   isFileToken(t) { return String(t).startsWith('f|'); },
   fileInfo(t) { const s = String(t).split('|'); let name = ''; try { name = decodeURIComponent(s[2] || ''); } catch (e) { name = s[2] || ''; } return { id: s[1], name: name || '첨부 파일' }; },
-  fileUrl(t) { return 'https://drive.google.com/file/d/' + encodeURIComponent(UI.fileInfo(t).id) + '/view'; },
+  /* 첨부파일은 PC·휴대폰 모두 드라이브 미리보기 없이 바로 내려받는다(휴대폰 미리보기는 '미리 볼 수 없습니다'로 뜨는 일이 있었다). */
+  fileUrl(t) { return 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(UI.fileInfo(t).id); },
   fileChip(t) {
     const f = UI.fileInfo(t);
     return h('a', { class: 'file-chip', href: UI.fileUrl(t), target: '_blank', rel: 'noopener noreferrer', title: f.name }, h('b', null, ((f.name.match(/\.([A-Za-z0-9]+)$/) || [])[1] || 'FILE').toUpperCase().slice(0, 5)), h('span', null, f.name));
