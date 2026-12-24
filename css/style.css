@@ -1729,3 +1729,9 @@ button.file-chip { font: inherit; font-size: 14px; text-align: left; cursor: poi
 button.file-chip:disabled { opacity: 0.7; cursor: progress; }
 .lightbox.loading::after { content: '사진을 불러오는 중'; position: absolute; top: 20px; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { img.photo-wait { animation: none !important; } }
+
+/* 앱을 켤 때 화면 파일을 받는 동안(빈 화면 대신, 2026-12-24) */
+.boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+.boot img { width: 172px; height: auto; }
+.boot i { width: 120px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, var(--line) 30%, var(--accent) 50%, var(--line) 70%) 0 0 / 200% 100%; animation: photo-wait 1.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .boot i { animation: none; } }
