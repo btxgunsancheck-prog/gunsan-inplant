@@ -98,7 +98,7 @@
     app.replaceChildren(UI.skeleton(8));
     const load = async () => {
       let p;
-      try { p = await Api.call('boardGet', { id }); } catch (e) { if (alive()) app.replaceChildren(UI.error(e.message, load)); return; }
+      try { p = await Api.call('boardGet', { id, thumbs: 480 }); } catch (e) { if (alive()) app.replaceChildren(UI.error(e.message, load)); return; }
       if (!alive()) return;
       const remove = async () => {
         if (!confirm(board === 'plan' ? '이 생산계획 글을 삭제할까요?\n\n글을 지워도 QR장비점검 근무캘린더, 공수 현황의 월 생산량, 자료실에 보관한 원본 파일은 되돌아가지 않습니다. 계획이 바뀐 것이면 새 파일을 올려 주세요.' : '이 글을 삭제할까요? 첨부한 사진도 함께 삭제됩니다.')) return;
@@ -140,7 +140,7 @@
     let cur = null;
     if (id) {
       app.replaceChildren(UI.skeleton(6));
-      try { cur = await Api.call('boardGet', { id }); } catch (e) { if (alive()) app.replaceChildren(UI.error(e.message)); return; }
+      try { cur = await Api.call('boardGet', { id, thumbs: 480 }); } catch (e) { if (alive()) app.replaceChildren(UI.error(e.message)); return; }
       if (!alive()) return;
     }
     /* 새 글(공지·업무)은 쓰는 동안 임시 저장한다. 새로고침이나 화면 이동 뒤에도 이어 쓴다. */

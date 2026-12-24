@@ -13,7 +13,7 @@ const readBase64 = (file) => new Promise((resolve, reject) => {
 });
 /* 올릴 내용: 사진은 JPEG로 줄이고, 그 밖의 파일은 그대로 보낸다. */
 async function photoPayload(file) {
-  if (isImageFile(file)) return { data: await ImageTool.compress(file) };
+  if (isImageFile(file)) { const out = {}; out.data = await ImageTool.compress(file, out); return out; }
   return { data: await readBase64(file), file: true, name: file.name };
 }
 const isHeic = (f) => /image\/hei[cf]/i.test(f.type || '') || /\.(heic|heif)$/i.test(f.name || '');
@@ -40,7 +40,8 @@ const ImageTool = {
     const blob = Array.isArray(out) ? out[0] : out;
     return new File([blob], String(file.name || 'photo').replace(/\.(heic|heif)$/i, '') + '.jpg', { type: 'image/jpeg' });
   },
-  async compress(file) {
+  /* out을 주면 목록에서 바로 보일 작은 사진(480px)을 out.thumb에 함께 담는다. */
+  async compress(file, out) {
     file = await ImageTool.toJpegIfHeic(file);
     const url = URL.createObjectURL(file);
     try {
@@ -62,6 +63,15 @@ const ImageTool = {
       canvas.width = Math.round(sw * scale);
       canvas.height = Math.round(sh * scale);
       canvas.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      if (out && canvas.width) {
+        const small = document.createElement('canvas');
+        small.width = Math.min(480, canvas.width);
+        small.height = Math.max(1, Math.round(canvas.height * small.width / canvas.width));
+        const x = small.getContext('2d');
+        x.imageSmoothingQuality = 'high';
+        x.drawImage(canvas, 0, 0, small.width, small.height);
+        out.thumb = small.toDataURL('image/jpeg', 0.7).split(',')[1];
+      }
       return canvas.toDataURL('image/jpeg', 0.75).split(',')[1];
     } finally {
       URL.revokeObjectURL(url);

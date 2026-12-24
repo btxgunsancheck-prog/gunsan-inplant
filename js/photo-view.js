@@ -1,18 +1,49 @@
 /* 사진·첨부 파일 보기(2026-12-24): 드라이브 링크를 쓰지 않고, 로그인한 화면이 서버에서 직접 받아 보여 준다.
-   화면에 들어온 사진만 여러 장씩 묶어 받고, 한 번 받은 사진은 앱을 닫거나 로그아웃할 때까지 기억한다. */
+   화면에 들어온 사진만 여러 장씩 묶어 받고, 한 번 받은 사진은 앱을 닫거나 로그아웃할 때까지 기억한다.
+   '로그인 상태 유지'를 켠 기기는 작은 사진을 기기에 보관해 다음에 바로 보여 주고, 로그아웃하면 지운다. */
 const Photos = (() => {
   const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
-  const PACK = { 480: 6, 1000: 3, 1600: 1 }; /* 큰 사진일수록 적게 묶는다 */
+  const PACK = { 480: 6, 1000: 6, 1600: 1 }; /* 큰 사진일수록 적게 묶는다 */
   const KEEP = 300, MAX = 2;                 /* 동시 요청 3개 중 1개는 늘 다른 일을 위해 비워 둔다 */
   const got = new Map();   /* '크기|ID' -> 그림 주소(blob:) */
   const asked = new Map(); /* '크기|ID' -> 받는 중인 약속 */
   const wait = { 480: [], 1000: [], 1600: [] };
   let running = 0, timer = 0, round = 0;
 
-  const toUrl = (b64) => URL.createObjectURL(new Blob([UI.fromBase64(b64)], { type: b64.startsWith('iVBOR') ? 'image/png' : 'image/jpeg' }));
+  const toBlob = (b64) => new Blob([UI.fromBase64(b64)], { type: b64.startsWith('iVBOR') ? 'image/png' : 'image/jpeg' });
   function keep(key, url) {
     got.set(key, url);
     if (got.size > KEEP) { const old = got.keys().next().value; URL.revokeObjectURL(got.get(old)); got.delete(old); }
+  }
+  /* 기기 보관함(로그인 상태 유지일 때만) */
+  const BOX = 'gi-photos', BOX_MAX = 400;
+  const boxOn = () => 'caches' in window && Store.backend() === localStorage;
+  const boxUrl = (key) => '/__photo/' + key.replace('|', '/');
+  async function boxGet(key) {
+    if (!boxOn() || key.startsWith('1600|')) return null;
+    try {
+      const hit = await (await caches.open(BOX)).match(boxUrl(key));
+      return hit ? URL.createObjectURL(await hit.blob()) : null;
+    } catch (e) { return null; }
+  }
+  async function boxPut(key, blob, mine) {
+    if (!boxOn() || key.startsWith('1600|')) return;
+    try {
+      const box = await caches.open(BOX);
+      if (mine !== round) return;
+      await box.put(boxUrl(key), new Response(blob, { headers: { 'Content-Type': blob.type } }));
+      if (mine !== round) { await caches.delete(BOX); return; }
+      const keys = await box.keys();
+      if (keys.length > BOX_MAX) await Promise.all(keys.slice(0, keys.length - BOX_MAX).map((k) => box.delete(k)));
+    } catch (e) { /* 저장 공간이 없으면 보관하지 않는다 */ }
+  }
+  const boxDrop = () => { try { if ('caches' in window) caches.delete(BOX).catch(() => {}); } catch (e) { /* 무시 */ } };
+  /* 서버가 준 그림(Base64)을 기억하고 주소를 돌려준다 */
+  function store(id, size, b64) {
+    const key = size + '|' + id, blob = toBlob(b64), url = URL.createObjectURL(blob);
+    keep(key, url);
+    boxPut(key, blob, round);
+    return url;
   }
   function pump() {
     while (running < MAX) {
@@ -25,9 +56,7 @@ const Photos = (() => {
         pack.forEach((x) => {
           const b64 = mine === round && r.photos[x.id];
           if (!b64) { x.reject(new Error('사진을 불러오지 못했습니다.')); return; }
-          const url = toUrl(b64);
-          keep(size + '|' + x.id, url);
-          x.resolve(url);
+          x.resolve(store(x.id, size, b64));
         });
       }, (e) => pack.forEach((x) => x.reject(e))).finally(() => { running--; pump(); });
     }
@@ -36,12 +65,20 @@ const Photos = (() => {
     const key = size + '|' + id;
     if (got.has(key)) { const url = got.get(key); got.delete(key); got.set(key, url); return Promise.resolve(url); }
     if (asked.has(key)) return asked.get(key);
-    const p = new Promise((resolve, reject) => wait[size].push({ id, resolve, reject }));
+    const mine = round;
+    const p = boxGet(key).then((saved) => {
+      if (mine !== round) throw new Error('로그아웃했습니다.');
+      if (saved) { keep(key, saved); return saved; }
+      if (got.has(key)) return got.get(key); /* 그사이 글과 함께 도착한 사진 */
+      return new Promise((resolve, reject) => {
+        wait[size].push({ id, resolve, reject });
+        clearTimeout(timer);
+        timer = setTimeout(pump, size === 1600 ? 0 : 30); /* 같은 화면의 사진이 모이도록 잠깐 기다린다 */
+      });
+    });
     asked.set(key, p);
     const done = () => { if (asked.get(key) === p) asked.delete(key); };
     p.then(done, done);
-    clearTimeout(timer);
-    timer = setTimeout(pump, size === 1600 ? 0 : 50); /* 같은 화면의 사진이 모이도록 잠깐 기다린다 */
     return p;
   }
 
@@ -51,10 +88,12 @@ const Photos = (() => {
   };
   const seer = 'IntersectionObserver' in window ? new IntersectionObserver((list) => list.forEach((x) => {
     if (x.isIntersecting) { seer.unobserve(x.target); load(x.target); }
-  }), { rootMargin: '300px' }) : null;
+  }), { rootMargin: '800px' }) : null;
 
   return {
     get,
+    /* 글·목록과 함께 온 작은 사진 */
+    seed(t) { Object.keys(t.photos).forEach((id) => { if (!got.has(t.size + '|' + id)) store(id, t.size, t.photos[id]); }); },
     /* 화면에 보일 때 스스로 사진을 받는 img */
     img(id, size, attrs) {
       const key = size + '|' + id;
@@ -86,6 +125,7 @@ const Photos = (() => {
       got.forEach((url) => URL.revokeObjectURL(url));
       got.clear();
       asked.clear();
+      boxDrop();
     }
   };
 })();

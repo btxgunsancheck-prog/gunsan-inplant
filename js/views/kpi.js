@@ -244,7 +244,7 @@
       let i = start;
       const img = h('img', { alt: '확대 사진' });
       const count = h('span', { class: 'gal-count' });
-      const show = () => { Photos.show(img, ids[i]); count.textContent = (i + 1) + ' / ' + ids.length; };
+      const show = () => { Photos.show(img, ids[i]); if (ids.length > 1) Photos.get(ids[(i + 1) % ids.length], 1600).catch(() => {}); count.textContent = (i + 1) + ' / ' + ids.length; };
       const go = (d) => (e) => { e.stopPropagation(); i = (i + d + ids.length) % ids.length; show(); };
       const onKey = (e) => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft' && ids.length > 1) go(-1)(e); else if (e.key === 'ArrowRight' && ids.length > 1) go(1)(e); };
       const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
@@ -255,7 +255,9 @@
       document.body.append(box);
       show();
     };
-    const bestImg = (ids, index) => Photos.img(ids[index], 1000, { class: index ? 'extra' : '', onclick: () => gallery(ids, index) });
+    /* 휴대폰은 작은 사진이면 충분하다. PC는 인쇄까지 생각해 1000px. */
+    const picSize = window.matchMedia('(min-width: 834px)').matches ? 1000 : 480;
+    const bestImg = (ids, index) => Photos.img(ids[index], picSize, { class: index ? 'extra' : '', onclick: () => gallery(ids, index) });
     const panel = (title, ids) => h('section', { class: 'best-panel' }, h('h4', null, title),
       ids.length ? h('div', { class: 'best-photos n' + Math.min(ids.length, 3) },
         ids.map((id, k) => bestImg(ids, k)), ids.length > 1 ? h('span', { class: 'best-more no-print' }, '사진 ' + ids.length + '장') : null)
@@ -341,13 +343,24 @@
         : [UI.empty(reviewer && tab === 'review' ? '검토할 개선사항이 없습니다.' : '등록된 우수개선이 없습니다.', 'data')]));
     }
 
-    const load = () => Api.call('bestList', { year: String(year) }).then((d) => {
+    /* 처음 열 때는 지난번에 받은 목록을 먼저 보여 주고 새로 받는다. 고친 뒤(reload)에는 새로 받은 것만 그린다. */
+    let opened = false;
+    const load = () => {
+      const y = year, first = !opened;
+      opened = true;
+      const fetcher = () => Api.call('bestList', { year: String(y), thumbs: picSize });
+      const failed = (e) => { if (alive()) list.replaceChildren(UI.error(e.message, load)); };
+      const show = (d) => { if (y === year && !editing) drawAll(d); };
+      if (first) loadThenRefresh('best_' + y, fetcher, show, failed);
+      else fetcher().then((d) => { Store.set('c_best_' + y, { t: Date.now(), v: d }); editing = ''; show(d); }, failed);
+    };
+    const drawAll = (d) => {
       if (!alive()) return;
       reviewer = d.reviewer;
       all = d.items;
       if (!tab) tab = reviewer && all.some((x) => !isBest(x)) ? 'review' : 'reg';
       draw();
-    }, (e) => { if (alive()) list.replaceChildren(UI.error(e.message, load)); });
+    };
     ySel.onchange = () => { year = Number(ySel.value); tab = ''; reload(); };
     app.replaceChildren(UI.hero('우수개선현황', '개선사항으로 등록한 사례 중 우수개선으로 선정된 건입니다.'),
       h('section', { class: 'section print-page' }, h('div', { class: 'wrap wide' },

@@ -81,7 +81,12 @@ const Api = (() => {
     for (let i = 0; ; i++) {
       let json = null;
       try { json = await once(action, body, reqId); } catch (e) { keep(); throw e; }
-      if (json && json.ok) { unsure.delete(sign); return json.data; }
+      if (json && json.ok) {
+        unsure.delete(sign);
+        /* 응답에 함께 온 작은 사진은 사진 보관함에 넣고 뺀다(화면 저장 공간에 남지 않게) */
+        if (json.data && json.data.thumbs && json.data.thumbs.photos) { Photos.seed(json.data.thumbs); delete json.data.thumbs; }
+        return json.data;
+      }
       if (json && json.code !== 'BUSY') {
         unsure.delete(sign);
         if (json.code === 'AUTH_EXPIRED') App.expired();

@@ -30,6 +30,7 @@ const App = {
   async startSession(login, remember) {
     const ret = Store.draftGet('return');
     Store.clearAll();
+    Photos.clear();
     Store.setRemember(remember);
     Store.set('token', login.token);
     if (login.init) App.apply(login.init); else await App.refreshInit();
@@ -60,7 +61,7 @@ const App = {
 
   boot() {
     Nav.bind();
-    if (!App.authed()) { Router.render(); return; }
+    if (!App.authed()) { Photos.clear(); Router.render(); return; }
     const cached = Store.get('init');
     if (cached) { App.apply(cached); Router.render(); } else { document.getElementById('app').replaceChildren(UI.skeleton(6)); }
     /* 받아 둔 값으로 먼저 그렸으므로, 새로 받은 값이 다르면 홈은 다시 그린다. */
