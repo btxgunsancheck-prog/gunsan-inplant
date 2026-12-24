@@ -35,10 +35,9 @@ const Nav = (() => {
         GAME_GUEST
       ];
     }
-    /* 외부 열람 계정: 팀 전체 KPI와 우수개선현황만 보인다. */
+    /* 외부 열람 계정(게스트): 우수개선현황과 피킹 게임만 보인다(2026-12-24 KPI 제외). */
     if (UI.has('GUEST')) {
       return [
-        { key: 'kpi', label: 'KPI', first: [link('팀 전체 현황', '#/kpi/team')], groups: [] },
         { key: 'best', label: '우수개선현황', first: [link('우수개선현황', '#/kpi/best')], groups: [] },
         GAME_GUEST
       ];
@@ -59,8 +58,8 @@ const Nav = (() => {
     /* 관리자 직급은 실적 업로드(관제)에서 개선사항만 등록한다 */
     if (UI.isUploader() || UI.canWriteBest()) quick.push(link('실적 업로드(관제)', '#/kpi/upload'));
     if (UI.hasAny(['UPLOAD_ABNORMAL', 'UPLOAD_INVENTORY', 'ADMIN', 'VIEW_EXEC'])) quick.push(link('업로드 이력', '#/kpi/upload'));
-    const join = [link('건의하기', '#/suggest')];
-    if (!UI.has('VIEW_EXEC')) join.push(link('내 건의', '#/suggest/mine'));
+    const join = [];
+    if (!UI.has('VIEW_EXEC')) join.push(link('건의하기', '#/suggest'), link('내 건의', '#/suggest/mine'));
     if (!UI.has('VIEW_EXEC') && (UI.hasAny(['SUGGEST_VIEW', 'SUGGEST_READ']) || u.perms.some((p) => p.startsWith('KPI_CHECK:')))) join.push(link('전체 건의', '#/suggest/all'));
     join.push(link('우수사원 평가', '#/award'));
     /* 관리(2026-11-25 사용자 결정): 위 메뉴의 관리에는 관리자 대시보드만 둔다. 나머지 관리 화면은 대시보드 왼쪽 메뉴에서 오간다. */
@@ -242,7 +241,7 @@ const Nav = (() => {
       return;
     }
     if (UI.has('GUEST')) {
-      bar.replaceChildren(tab('home', '#/', 'home', '홈'), tab('kpi', '#/kpi/team', 'chart', 'KPI'), tab('best', '#/kpi/best', 'trophy', '우수개선'));
+      bar.replaceChildren(tab('home', '#/', 'home', '홈'), tab('best', '#/kpi/best', 'trophy', '우수개선'), tab('game', '#/game', 'play', '피킹 게임'));
       bar.hidden = false;
       markTab();
       return;
@@ -268,7 +267,7 @@ const Nav = (() => {
     const bar = document.getElementById('tabbar');
     if (!bar || bar.hidden) return;
     const p = Router.path().split('?')[0];
-    const key = p === '/' ? 'home' : p.startsWith('/kpi/best') ? 'best' : p.startsWith('/kpi/write') ? 'write' : p.startsWith('/pallet') ? 'pallet' : p.startsWith('/board/notice') && bar.querySelector('[data-tab="notice"]') ? 'notice' : p.startsWith('/board') || p.startsWith('/plan') ? 'news' : p === '/qr' ? 'qr' : p.startsWith('/kpi') ? 'kpi' : '';
+    const key = p === '/' ? 'home' : p.startsWith('/kpi/best') ? 'best' : p === '/game' ? 'game' : p.startsWith('/kpi/write') ? 'write' : p.startsWith('/pallet') ? 'pallet' : p.startsWith('/board/notice') && bar.querySelector('[data-tab="notice"]') ? 'notice' : p.startsWith('/board') || p.startsWith('/plan') ? 'news' : p === '/qr' ? 'qr' : p.startsWith('/kpi') ? 'kpi' : '';
     bar.querySelectorAll('[data-tab]').forEach((a) => a.classList.toggle('on', a.dataset.tab === key));
   }
 

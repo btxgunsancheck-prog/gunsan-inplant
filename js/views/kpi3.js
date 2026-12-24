@@ -4,7 +4,7 @@
   let sheetLib = null;
   const loadSheet = () => sheetLib || (sheetLib = new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = SHEETJS; s.onload = resolve; s.onerror = reject;
+    UI.setLib(s, SHEETJS); s.onload = resolve; s.onerror = reject;
     document.head.append(s);
   }));
   const pad = (n) => String(n).padStart(2, '0');

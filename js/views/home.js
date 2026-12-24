@@ -132,16 +132,18 @@ Router.add('/', (params, app) => {
     h('div', { class: 'hb-text' }, h('h1', null, '군산 사내물류팀'), h('p', null, '오늘의 현장을 ', h('em', { class: 'hand' }, '함께'), ' 기록합니다.')),
     h('p', { class: 'hb-slogan', lang: 'en' }, 'Together', h('br'), 'for a Better Tomorrow'));
   if (home.guest) {
-    /* 외부 열람: 마감월 팀 전체 KPI와 우수개선현황 바로가기만 보여 준다. */
+    /* 외부 열람: 우수개선현황과 피킹 게임만. 기타부서는 팀 전체 KPI, 공지, 생산계획, 자료실을 더 본다. */
     const gk = kpi['팀'] || { G: 0, Y: 0, R: 0 };
     const gt = gk.G + gk.Y + gk.R;
     app.replaceChildren(top, h('section', { class: 'home-grid guest-grid' + (home.other ? '' : ' guest-3') },
-      h('div', { class: 'tile t-kpi' }, UI.cardHead('chart', home.kpiMonth ? '마감월(' + Number(home.kpiMonth.slice(5, 7)) + '월) KPI' : '마감월 KPI', '#/kpi/team'),
+      home.other ? h('div', { class: 'tile t-kpi' }, UI.cardHead('chart', home.kpiMonth ? '마감월(' + Number(home.kpiMonth.slice(5, 7)) + '월) KPI' : '마감월 KPI', '#/kpi/team'),
         gt ? h('p', { class: 'big-rate' }, h('strong', null, UI.num(UI.pct(gk.G, gt), '%')), h('span', { class: 'sub' }, '팀 전체 달성 비율'))
-          : UI.empty(home.kpiMonth ? '표시할 KPI가 없습니다.' : '마감이 끝난 달이 없습니다.', 'data', true)),
+          : UI.empty(home.kpiMonth ? '표시할 KPI가 없습니다.' : '마감이 끝난 달이 없습니다.', 'data', true)) : null,
       home.other ? h('div', { class: 'tile t-notice' }, UI.cardHead('megaphone', '최신 공지', '#/board/notice'), list(home.notices, '#/board/notice/', '등록된 공지가 없습니다.')) : null,
       h('div', { class: 'tile' }, UI.cardHead('trophy', '우수개선현황', '#/kpi/best'),
         h('p', { class: 'sub' }, '개선 활동 중 우수 사례로 선정된 건을 확인할 수 있습니다.')),
+      home.other ? null : h('div', { class: 'tile' }, UI.cardHead('play', '피킹 게임', '#/game'),
+        h('p', { class: 'sub' }, '주문서에 맞는 상품을 골라 출하하는 물류 피킹 게임입니다.')),
       home.other ? h('div', { class: 'tile' }, UI.cardHead('calendar', '생산계획', '#/plan'), h('p', { class: 'sub' }, '월별 생산계획 달력을 볼 수 있습니다.')) : null,
       home.other ? h('div', { class: 'tile' }, UI.cardHead('folder', '자료실', '#/library'), h('p', { class: 'sub' }, '회사 규정·지침과 양식을 내려받을 수 있습니다.')) : null,
       h('div', { class: 'tile team-tile team-video' }, UI.cardHead('play', '우리 팀 소개 영상'),

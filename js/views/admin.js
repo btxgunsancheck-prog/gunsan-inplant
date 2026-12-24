@@ -49,7 +49,7 @@
     USER: '기본(로그인, 게시판, 건의, 소속 직 KPI)', KPI_VIEW_ALL: 'KPI 전체 열람', VIEW_EXEC: '열람 전용(사업부장)', NOTICE_WRITE: '공지 작성',
     'KPI_CHECK:물류1직': '물류1직 확인(직장)', 'KPI_CHECK:물류2직': '물류2직 확인(직장)', 'KPI_CHECK:물류3직': '물류3직 확인(직장)', 'KPI_CHECK:물류4직': '물류4직 확인(직장)',
     KPI_TEAM: '팀 KPI 관리, 월 마감', KPI_MANAGER: 'KPI 관리자(장비면허 전체, 표준서·습숙도 전 직)', UPLOAD_ABNORMAL: '이상발생 업로드', UPLOAD_INVENTORY: '순환재고 업로드',
-    SUGGEST_VIEW: '건의 전체 열람·답변', SUGGEST_READ: '건의 전체 열람(관제)', BEST_REVIEW: '우수개선 검토·선정(과장, 팀장)', PLAN_UPLOAD: '생산계획 등록(업무게시판에 생산계획표 올리기)', PALLET_WRITE: '팔레트 실적 등록(전담 작업자)', PALLET_CLOSE: '팔레트 계약 정산(월 마감·단가표·시간 분석, 팀장)', MANHOUR_EDIT: '공수 관리(생산 CAPA·업무·STS 수정, 공수 엑셀 올리기)', LIB_WRITE: '자료실 등록(회사 규정·지침, 안전·교육, 양식 올리기·지우기)', GUEST: '외부 열람(고객사·타 부서, 팀 전체 KPI와 우수개선만)', ADMIN: '관리자 메뉴 전체'
+    SUGGEST_VIEW: '건의 전체 열람·답변', SUGGEST_READ: '건의 전체 열람(관제)', BEST_REVIEW: '우수개선 검토·선정(과장, 팀장)', PLAN_UPLOAD: '생산계획 등록(업무게시판에 생산계획표 올리기)', PALLET_WRITE: '팔레트 실적 등록(전담 작업자)', PALLET_CLOSE: '팔레트 계약 정산(월 마감·단가표·시간 분석, 팀장)', MANHOUR_EDIT: '공수 관리(생산 CAPA·업무·STS 수정, 공수 엑셀 올리기)', LIB_WRITE: '자료실 등록(회사 규정·지침, 안전·교육, 양식 올리기·지우기)', GUEST: '외부 열람(고객사 등, 우수개선현황과 피킹 게임만)', ADMIN: '관리자 메뉴 전체'
   };
   const stateOf = (u) => (!u.site ? '미등록' : !u.active ? '사용 중지' : u.locked ? '잠김' : u.mustChange ? '첫 로그인 전' : '사용');
   const stateClass = { 사용: 'good', '사용 중지': 'bad', 잠김: 'bad', '첫 로그인 전': 'warn', 미등록: '' };
@@ -172,7 +172,7 @@
       const q = search.value.trim().toLowerCase();
       const rows = data.rows.filter((u) => (showAll.checked || u.site) && (!q || [u.empNo, u.name, u.dept, UI.deptName(u.dept), u.rank].join(' ').toLowerCase().includes(q)));
       fill(body, h('p', { class: 'sub' }, rows.length + '명'),
-        h('div', { class: 'table-wrap' }, h('table', { class: 'data click' },
+        h('div', { class: 'table-wrap' }, h('table', { class: 'data click user-table' },
           h('thead', null, h('tr', null, ['사번', '성명', '직급', '소속', '상태', '권한', '최종 로그인'].map((t) => h('th', null, t)))),
           h('tbody', null, rows.map((u) => h('tr', { onclick: () => open(u) },
             h('td', null, u.empNo), h('td', null, u.name), h('td', null, u.rank), h('td', null, UI.deptName(u.dept)),
@@ -405,11 +405,37 @@
         historyOpen(today()) ? historyBox() : null,
         h('h2', { class: 'block-h' }, 'QR장비점검 장비 목록'),
         qrImportBox(),
+        h('h2', { class: 'block-h' }, '사진·첨부 파일 링크 공유'),
+        shareOffBox(d.shareOffAt),
         h('h2', { class: 'block-h' }, '자동 백업'),
         h('p', null, d.backupTrigger ? '매주 일요일 새벽 3시에 자동 백업합니다(파일마다 최근 8개 보관).' : '자동 백업이 아직 예약되지 않았습니다.'),
         h('p', { class: 'sub' }, b ? '마지막 백업: ' + b.at + ' / ' + (b.ok ? '정상' : '실패') + ' / ' + b.message : '아직 백업한 기록이 없습니다.'));
     }, (e) => box.replaceChildren(UI.error(e.message, load)));
     load();
+  }
+
+  /* 예전 파일은 드라이브 링크만 알면 열렸다. 한 번 눌러 모두 끈다(새 파일은 처음부터 공유하지 않는다). */
+  function shareOffBox(doneAt) {
+    const info = h('p', { class: 'sub' }, doneAt ? '마지막으로 끈 시각: ' + doneAt : '예전에 올린 사진과 파일은 주소를 아는 사람이 로그인 없이 열 수 있습니다. 한 번 눌러 꺼 주세요. 사이트에서 보는 데는 영향이 없습니다.');
+    const btn = h('button', { class: 'btn' + (doneAt ? ' ghost' : ''), type: 'button', onclick: async () => {
+      if (!confirm('사이트에 올린 사진과 첨부 파일의 드라이브 링크 공유를 모두 끌까요? 파일이 많으면 몇 분 걸립니다. 끝날 때까지 이 화면을 열어 두세요.')) return;
+      btn.disabled = true;
+      let files = 0, closed = 0, failed = 0, next = {};
+      try {
+        for (;;) {
+          info.textContent = '확인한 파일 ' + files + '개, 공유를 끈 항목 ' + closed + '개. 진행 중입니다.';
+          const r = await Api.call('shareOff', next);
+          files += r.files; closed += r.closed; failed += r.failed;
+          if (r.done) {
+            info.textContent = '끝났습니다. 파일 ' + files + '개를 확인했고 ' + closed + '개 항목의 공유를 껐습니다.' + (failed ? ' 끄지 못한 항목이 ' + failed + '개 있습니다. 다시 눌러 주세요.' : '') + (r.rootOpen ? ' 저장소 맨 위 폴더가 링크로 공유되어 있습니다. 드라이브에서 직접 꺼 주세요.' : '');
+            break;
+          }
+          next = { queue: r.queue, token: r.token };
+        }
+      } catch (e) { info.textContent = '멈췄습니다. 다시 누르면 이어서 확인합니다. (' + e.message + ')'; }
+      btn.disabled = false;
+    } }, doneAt ? '다시 확인하고 끄기' : '링크 공유 모두 끄기');
+    return h('div', null, info, h('div', { class: 'row-btns' }, btn));
   }
 
   Router.add('/admin/data', (params, app) => {
@@ -479,7 +505,7 @@
       const draw = () => new window.Chart(canvas, UI.chartLook({ type: 'bar', data: { labels: d.days.map((x) => x.d.slice(8) + '(' + WD[new Date(x.d + 'T12:00:00Z').getUTCDay()] + ')'), datasets: [{ label: '접속 인원', data: d.days.map((x) => x.n), backgroundColor: '#0b2282', borderRadius: 6, maxBarThickness: 36 }] },
         options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { min: 0, max: Math.max(d.total, 1), ticks: { precision: 0 } } } } }));
       if (window.Chart) draw();
-      else { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'; s.onload = draw; document.head.append(s); }
+      else { const s = document.createElement('script'); UI.setLib(s, 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'); s.onload = draw; document.head.append(s); }
     }, (e) => { if (alive()) main.replaceChildren(UI.error(e.message, load)); });
     app.replaceChildren(h('div', { class: 'admin-shell' }, side, main));
     scrollSideOn();
@@ -522,7 +548,7 @@
       const draw = () => new window.Chart(canvas, UI.chartLook({ type: 'bar', data: { labels: depts, datasets: [{ label: '달성 비율(%)', data: depts.map((x) => pct(d.kpi[x])), backgroundColor: '#0b2282', borderRadius: 6, maxBarThickness: 48 }] },
         options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { min: 0, max: 100, ticks: { callback: (v) => v + '%' } } } } }));
       if (window.Chart) draw();
-      else { s.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'; s.onload = draw; document.head.append(s); }
+      else { UI.setLib(s, 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'); s.onload = draw; document.head.append(s); }
     }, (e) => { if (alive()) main.replaceChildren(UI.error(e.message, load)); });
     app.replaceChildren(h('div', { class: 'admin-shell' }, side, main));
     scrollSideOn();

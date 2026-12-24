@@ -35,7 +35,7 @@ Views.login = function () {
     UI.field('사번', emp), UI.field('비밀번호', pw),
     h('label', { class: 'check' }, remember, h('span', null, '로그인 상태 유지')),
     msg, btn);
-  /* 게스트 입장: 로그인 없이 팀 전체 KPI와 우수개선현황만 본다(고객사·타 부서용). 서버에서 게스트 계정이 꺼져 있으면 입장되지 않는다. */
+  /* 게스트 입장: 로그인 없이 우수개선현황과 피킹 게임만 본다(고객사·타 부서용). 서버에서 게스트 계정이 꺼져 있으면 입장되지 않는다. */
   const guestBtn = h('button', { class: 'btn ghost wide', type: 'button', onclick: async () => {
     msg.textContent = '';
     guestBtn.disabled = true;

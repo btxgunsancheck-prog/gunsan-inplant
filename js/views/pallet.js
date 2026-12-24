@@ -129,7 +129,7 @@
           canWrite() ? h('a', { class: 'btn', href: '#/pallet/new' }, '실적 등록') : null,
           !UI.has('VIEW_EXEC') && UI.has('PALLET_CLOSE') ? h('a', { class: 'btn ghost', href: '#/pallet/settle' }, '계약 정산') : null,
           h('a', { class: 'btn ghost', href: '#/kpi/team/Q3' }, 'KPI 보기'),
-          h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => window.print() }, '인쇄')),
+          h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => UI.print() }, '인쇄')),
         h('div', { class: 'no-print' }, seg), sum, list, pager)));
     load();
   });
@@ -312,7 +312,7 @@
         const cur = reset ? '' : catVal();
         const list = (d.options && d.options[kind]) || [];
         const opts = list.includes(cur) || !cur ? list : list.concat([cur]);
-        catBox.replaceChildren(UI.field('분류', opts.length ? UI.select('category', opts, cur, '선택') : h('input', { name: 'category', value: cur })));
+        catBox.replaceChildren(UI.field('분류', opts.length ? UI.select('category', opts, cur, '선택') : h('input', { name: 'category', value: cur, placeholder: kind ? '' : '구분을 먼저 고르세요' })));
       };
       const drawKind = (reset) => { drawCat(reset); catBox.hidden = byGrade(); kindSeg.replaceChildren(...KINDS.map((k) => h('button', { type: 'button', class: 'tab' + (k === kind ? ' on' : ''), role: 'tab', 'aria-selected': String(k === kind), onclick: () => { if (k === kind) return; kind = k; drawKind(true); saveDraft(); } }, k))); if (cbox) cbox.refresh(); if (relabel) relabel(); };
       const val = (k) => v[k] || '';
@@ -323,7 +323,7 @@
       const before = PhotoPicker(Math.max(0, 3 - keepBefore.length), '개선 전 사진', null, { file: true });
       const after = PhotoPicker(Math.max(0, 3 - keepAfter.length), '개선 후 사진', null, { file: true });
       const kept = (ids, kindName) => (ids.length ? h('div', { class: 'field' }, h('span', { class: 'field-label', 'data-kept': kindName }, '등록된 사진'),
-        h('div', { class: 'picker-row' }, ids.map((fid) => h('div', { class: 'picker-item' }, UI.isFileToken(fid) ? h('span', { class: 'file-tile' }, h('b', null, 'FILE'), h('small', null, UI.fileInfo(fid).name)) : h('img', { src: UI.thumbUrl(fid), alt: '등록된 사진' }),
+        h('div', { class: 'picker-row' }, ids.map((fid) => h('div', { class: 'picker-item' }, UI.isFileToken(fid) ? h('span', { class: 'file-tile' }, h('b', null, 'FILE'), h('small', null, UI.fileInfo(fid).name)) : Photos.img(fid, 480, { alt: '등록된 사진' }),
           h('button', { type: 'button', class: 'picker-x', 'aria-label': '사진 빼기', onclick: async () => {
             if (!confirm('이 사진을 뺄까요?')) return;
             try { await Api.call('palletPhotoDelete', { id, kind: kindName, fileId: fid }); UI.toast('사진을 뺐습니다.'); formView(app, alive, id); } catch (e) { UI.toast(e.message, true); }

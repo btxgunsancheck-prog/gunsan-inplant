@@ -53,7 +53,7 @@
         h('p', { class: 'sub' }, guest ? '이 계정은 게임만 할 수 있고 월간 순위에는 들어가지 않습니다.' : '타임어택(90초) 점수로 매달 순위를 매깁니다. 기본 모드는 연습용입니다.')),
       start);
     const body = h('div', null, guest ? null : UI.skeleton(6));
-    app.replaceChildren(UI.hero('피킹 게임', '물류 피킹 게임과 월간 순위'), h('section', { class: 'section' }, h('div', { class: 'wrap' }, intro, body)));
+    app.replaceChildren(UI.hero('피킹 게임', guest ? '물류 피킹 게임입니다.' : '물류 피킹 게임과 월간 순위'), h('section', { class: 'section' }, h('div', { class: 'wrap' }, intro, body)));
     if (guest) return;
 
     let ym = '';

@@ -30,7 +30,7 @@ const Push = (() => {
   const loadScript = (src) => new Promise((resolve, reject) => {
     if (document.querySelector('script[src="' + src + '"]')) { resolve(); return; }
     const s = document.createElement('script');
-    s.src = src; s.onload = resolve; s.onerror = () => reject(new Error('알림 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'));
+    UI.setLib(s, src); s.onload = resolve; s.onerror = () => reject(new Error('알림 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'));
     document.head.append(s);
   });
 

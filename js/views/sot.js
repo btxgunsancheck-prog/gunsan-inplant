@@ -227,7 +227,7 @@
       };
       const loadLib = () => (window.Chart ? Promise.resolve() : new Promise((ok, no) => {
         const s = document.createElement('script');
-        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'; s.onload = ok; s.onerror = no; document.head.append(s);
+        UI.setLib(s, 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'); s.onload = ok; s.onerror = no; document.head.append(s);
       }));
       const list = h('div', { class: 'sot-list' });
       const draw = () => {
@@ -274,7 +274,7 @@
       };
       const yearSel = h('select', { 'aria-label': '연도', onchange: (e) => { year = e.target.value; load(); } }, (d.years && d.years.length ? d.years : [d.year]).map((y) => h('option', { value: y, selected: String(y) === d.year }, y + '년')));
       const statusSel = h('select', { 'aria-label': '상태', onchange: (e) => { filter = e.target.value; draw(); } }, [['', '전체 상태'], ['진행중', '잔여'], ['완료', '완료'], ['보류', '보류']].map(([v, l]) => h('option', { value: v, selected: v === filter }, l)));
-      page(app, '/ledger', '직원과 관리자가 발굴한 위험요소의 개선 현황', h('div', { class: 'toolbar no-print' }, yearSel, statusSel, h('button', { type: 'button', class: 'btn ghost', onclick: () => window.print() }, '인쇄')), summary, charts, list);
+      page(app, '/ledger', '직원과 관리자가 발굴한 위험요소의 개선 현황', h('div', { class: 'toolbar no-print' }, yearSel, statusSel, h('button', { type: 'button', class: 'btn ghost', onclick: () => UI.print() }, '인쇄')), summary, charts, list);
       draw();
       loadLib().then(() => { if (alive()) drawCharts(); }).catch(() => UI.toast('차트를 불러오지 못했습니다.', true));
     };
@@ -319,7 +319,7 @@
           if (kind !== 'report') load();
         } catch (e) { UI.toast(e.message, true); }
       };
-      const print = () => { window.print(); if (sign.canReport) act('report'); };
+      const print = async () => { await UI.print(); if (sign.canReport) act('report'); };
       const signBar = h('div', { class: 'sot-signbar no-print' },
         h('span', null, sign.steps.map((s) => s.step + ' ' + (s.name || '미지정') + (s.at ? ' (결재 ' + s.at.slice(5, 10) + ')' : '')).join(' → ')),
         sign.canSign ? h('button', { type: 'button', class: 'btn', onclick: () => { if (confirm(d.ym + ' 월 집계를 결재할까요?')) act('sign'); } }, '결재') : null,

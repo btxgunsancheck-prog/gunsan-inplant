@@ -138,30 +138,13 @@ const UI = {
   /* 첨부 표시: 사진은 드라이브 ID만, 사진이 아닌 파일은 'f|ID|이름'. */
   isFileToken(t) { return String(t).startsWith('f|'); },
   fileInfo(t) { const s = String(t).split('|'); let name = ''; try { name = decodeURIComponent(s[2] || ''); } catch (e) { name = s[2] || ''; } return { id: s[1], name: name || '첨부 파일' }; },
-  /* 첨부파일은 PC·휴대폰 모두 드라이브 미리보기 없이 바로 내려받는다(휴대폰 미리보기는 '미리 볼 수 없습니다'로 뜨는 일이 있었다). */
-  fileUrl(t) { return 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(UI.fileInfo(t).id); },
-  fileChip(t) {
-    const f = UI.fileInfo(t);
-    return h('a', { class: 'file-chip', href: UI.fileUrl(t), target: '_blank', rel: 'noopener noreferrer', title: f.name }, h('b', null, ((f.name.match(/\.([A-Za-z0-9]+)$/) || [])[1] || 'FILE').toUpperCase().slice(0, 5)), h('span', null, f.name));
-  },
-  /* 사진 칸(썸네일)과 파일 칸(내려받기 링크)을 나눠 보여 준다. */
+  /* 사진 칸(썸네일)과 파일 칸(내려받기)을 나눠 보여 준다. UI.thumb, UI.fileChip은 photo-view.js에 있다. */
   attachments(tokens) {
     const list = tokens || [];
     const imgs = list.filter((x) => !UI.isFileToken(x)), files = list.filter(UI.isFileToken);
     if (!list.length) return null;
     return h('div', { class: 'attach' }, imgs.length ? h('div', { class: 'thumbs' }, imgs.map((f) => UI.thumb(f))) : null,
       files.length ? h('div', { class: 'file-list' }, files.map((f) => UI.fileChip(f))) : null);
-  },
-  thumbUrl(id, size) { return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + (size || 480); },
-  thumb(id) {
-    const img = h('img', { class: 'thumb', src: UI.thumbUrl(id), loading: 'lazy', alt: '첨부 사진' });
-    let tried = false;
-    img.addEventListener('error', () => {
-      if (!tried) { tried = true; setTimeout(() => { img.src = UI.thumbUrl(id) + '&retry=1'; }, 800); }
-      else { img.classList.add('thumb-failed'); img.removeAttribute('src'); }
-    });
-    img.addEventListener('click', () => UI.lightbox(UI.thumbUrl(id, 1600)));
-    return img;
   },
   lightbox(src) {
     const close = () => box.remove();
@@ -471,3 +454,16 @@ const UI = {
   };
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
+
+/* 바깥에서 받는 도구(엑셀·차트·사진 변환·알림)는 지문(SRI)을 확인한다. 배포처 파일이 바뀌면 실행하지 않는다. 버전을 올릴 때 지문도 바꾼다. */
+UI.LIB_SRI = {
+  'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js': 'sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==',
+  'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js': 'sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==',
+  'https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js': 'sha512-VjmsArkf8Vv2yyvbXCyVxp+R3n4N2WyS1GEQ+YQxa7Hu0tx836WpY4nW9/T1W5JBmvuIsxkVH/DlHgp7NEMjDw==',
+  'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js': 'sha384-AQ3POAMqIhwS81FrUH95ekxqBZHeP5tG2JfEL3+7GuTtfRLWnrRh32UxwzM+//A9',
+  'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js': 'sha384-XtSlZdmg0Ad5zf0AX4W9TGdm+dGjaNK4KG3lNFjfgbnxkCEuT9ugWXkLExgQTJ+6'
+};
+UI.setLib = (s, url) => {
+  if (UI.LIB_SRI[url]) { s.integrity = UI.LIB_SRI[url]; s.crossOrigin = 'anonymous'; }
+  s.src = url;
+};

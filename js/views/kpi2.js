@@ -51,7 +51,7 @@ const KpiData = (() => {
   let chartLib = null;
   const loadChart = () => chartLib || (chartLib = new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = CHART_URL; s.onload = resolve; s.onerror = (e) => { chartLib = null; reject(e); };
+    UI.setLib(s, CHART_URL); s.onload = resolve; s.onerror = (e) => { chartLib = null; reject(e); };
     document.head.append(s);
   }));
 
@@ -545,7 +545,7 @@ const KpiData = (() => {
         h('h1', { class: 'post-h' }, metric.code + ' ' + metric.name),
         h('p', { class: 'sub' }, dept + (x && x.desc ? ' · ' + x.desc : '')),
         yearBar(),
-        h('div', { class: 'row-btns no-print' }, h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => window.print() }, '인쇄'),
+        h('div', { class: 'row-btns no-print' }, h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => UI.print() }, '인쇄'),
           metric.code === 'C1' ? h('a', { class: 'btn ghost', href: '#/kpi/best' }, '우수개선현황') : null,
           metric.code === 'Q3' && !UI.has('GUEST') ? h('a', { class: 'btn ghost', href: '#/pallet' }, '팔레트 실적 목록') : null),
         charts2, abn && abn.el, descTable(T, dept, metric), descMobile(T, dept, metric), extra);
@@ -678,7 +678,7 @@ const KpiData = (() => {
         yearBar(),
         monthBar(list, selMon, (m) => { selMon = m; paintTop(); }),
         dyn,
-        h('div', { class: 'row-btns no-print' }, guest ? null : h('a', { class: 'btn ghost', href: '#/kpi/meeting' }, '미팅용 보기'), h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => window.print() }, '인쇄')),
+        h('div', { class: 'row-btns no-print' }, guest ? null : h('a', { class: 'btn ghost', href: '#/kpi/meeting' }, '미팅용 보기'), h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => UI.print() }, '인쇄')),
         closeBox.childNodes.length ? closeBox : null,
         h('h2', { class: 'block-h pc-only' }, '지표별 월 실적'),
         h('div', { class: 'table-wrap pc-only' }, h('table', { class: 'data click' },
@@ -723,7 +723,7 @@ const KpiData = (() => {
     [range, from, to, code, dept].forEach((c) => { c.onchange = load2; });
     app.replaceChildren(UI.hero('미팅용 보기'), h('section', { class: 'section print-page' }, h('div', { class: 'wrap wide' },
       h('a', { class: 'back no-print', href: '#/kpi/team' }, '팀 전체 현황'),
-      h('div', { class: 'toolbar no-print wrap-row' }, range, from, to, code, dept, h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => window.print() }, '인쇄')), box)));
+      h('div', { class: 'toolbar no-print wrap-row' }, range, from, to, code, dept, h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => UI.print() }, '인쇄')), box)));
     load2();
   });
 

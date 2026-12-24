@@ -59,7 +59,7 @@
         d.designPending.length ? h('p', { class: 'form-error no-print' }, '설계비를 확인할 건: No.' + d.designPending.join(', No.') + ' (확인해야 마감할 수 있습니다)') : null,
         h('div', { class: 'row-btns no-print' },
           d.closed ? h('button', { class: 'btn ghost', type: 'button', onclick: () => close(false) }, '마감 해제') : h('button', { class: 'btn', type: 'button', onclick: () => close(true) }, '이 달 마감'),
-          h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => window.print() }, '정산의뢰서 인쇄')),
+          h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => UI.print() }, '정산의뢰서 인쇄')),
         h('div', { class: 'pal-list' }, ...(d.items.length ? d.items.map(card) : [UI.empty('이 달에 등록된 계약 건이 없습니다.', 'data')])));
     }, (e) => { if (alive()) body.replaceChildren(UI.error(e.message, load)); });
     sel.onchange = () => { ym = sel.value; body.replaceChildren(UI.skeleton(6)); load(); };

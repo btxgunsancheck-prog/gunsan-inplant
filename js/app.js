@@ -1,3 +1,11 @@
+/* 다른 사이트가 이 화면을 몰래 끼워 넣어 누르게 하는 것(클릭재킹)을 막는다. */
+(() => {
+  if (window.top === window) return;
+  try { if (window.top.location.origin === location.origin) return; } catch (e) { /* 다른 사이트 안에 있다 */ }
+  document.body.replaceChildren(h('p', { class: 'framed' }, h('a', { href: location.href, target: '_blank', rel: 'noopener' }, '새 창에서 사이트 열기')));
+  throw new Error('다른 사이트 안에서는 열 수 없습니다.');
+})();
+
 /* 시작과 세션 관리. */
 const App = {
   user: null,
@@ -37,6 +45,7 @@ const App = {
 
   reset() {
     Store.clearAll();
+    Photos.clear();
     App.user = null;
     App.home = {};
     document.getElementById('nav').hidden = true;

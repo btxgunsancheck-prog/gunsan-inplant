@@ -1,6 +1,7 @@
 /* 사진을 긴 변 1280px, JPEG 품질 0.75로 줄여 Base64 문자열로 돌려준다. */
 /* 사진이 아닌 첨부 파일(2026-12-17): 사진 칸에 모든 파일을 올릴 수 있다. 실행 파일은 서버가 막고 화면에서도 먼저 알려 준다. */
-const FILE_BLOCK = ['exe', 'bat', 'cmd', 'com', 'scr', 'msi', 'js', 'jse', 'vbs', 'vbe', 'wsf', 'ps1', 'jar', 'dll', 'lnk', 'hta', 'reg', 'apk', 'sh', 'pif', 'cpl'];
+const FILE_BLOCK = ['exe', 'bat', 'cmd', 'com', 'scr', 'msi', 'js', 'jse', 'vbs', 'vbe', 'wsf', 'ps1', 'jar', 'dll', 'lnk', 'hta', 'reg', 'apk', 'sh', 'pif', 'cpl',
+  'html', 'htm', 'xhtml', 'mht', 'mhtml', 'svg', 'iso', 'img', 'vhd', 'vhdx', 'msc', 'xll', 'url', 'msix', 'appx', 'chm', 'psm1', 'dmg', 'ipa'];
 const MAX_ATTACH = 10 * 1048576;
 const isImageFile = (f) => /^image\//i.test(f.type || '') || /\.(jpe?g|png|gif|bmp|webp|heic|heif)$/i.test(f.name || '');
 const fileExt = (f) => ((String(f.name || '').match(/\.([A-Za-z0-9]+)$/) || [])[1] || '').toLowerCase();
@@ -23,7 +24,7 @@ const loadHeic = () => {
   if (!heicLoader) {
     heicLoader = new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js';
+      UI.setLib(s, 'https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js');
       s.onload = () => resolve(window.heic2any);
       s.onerror = () => { heicLoader = null; reject(new Error('HEIC 변환 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.')); };
       document.head.append(s);
@@ -104,7 +105,7 @@ function PhotoPicker(max, label, preload, opts) {
       let f;
       if (!isImageFile(f0)) {
         if (!(opts && opts.file)) { UI.toast('사진 파일만 올릴 수 있습니다.', true); continue; }
-        if (FILE_BLOCK.includes(fileExt(f0))) { UI.toast('실행 파일(' + fileExt(f0) + ')은 올릴 수 없습니다.', true); continue; }
+        if (FILE_BLOCK.includes(fileExt(f0))) { UI.toast('안전을 위해 이 종류의 파일(' + fileExt(f0) + ')은 올릴 수 없습니다.', true); continue; }
         if (f0.size > MAX_ATTACH) { UI.toast(f0.name + ': 파일은 10MB까지 올릴 수 있습니다.', true); continue; }
         f = f0;
       } else {

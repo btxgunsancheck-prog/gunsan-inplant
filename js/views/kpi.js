@@ -244,7 +244,7 @@
       let i = start;
       const img = h('img', { alt: '확대 사진' });
       const count = h('span', { class: 'gal-count' });
-      const show = () => { img.src = UI.thumbUrl(ids[i], 1600); count.textContent = (i + 1) + ' / ' + ids.length; };
+      const show = () => { Photos.show(img, ids[i]); count.textContent = (i + 1) + ' / ' + ids.length; };
       const go = (d) => (e) => { e.stopPropagation(); i = (i + d + ids.length) % ids.length; show(); };
       const onKey = (e) => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft' && ids.length > 1) go(-1)(e); else if (e.key === 'ArrowRight' && ids.length > 1) go(1)(e); };
       const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
@@ -255,14 +255,7 @@
       document.body.append(box);
       show();
     };
-    const bestImg = (ids, index) => {
-      const id = ids[index];
-      const img = h('img', { src: UI.thumbUrl(id, 1000), loading: 'lazy', alt: '첨부 사진', class: index ? 'extra' : '' });
-      let tried = false;
-      img.addEventListener('error', () => { if (!tried) { tried = true; setTimeout(() => { img.src = UI.thumbUrl(id, 1000) + '&retry=1'; }, 800); } });
-      img.addEventListener('click', () => gallery(ids, index));
-      return img;
-    };
+    const bestImg = (ids, index) => Photos.img(ids[index], 1000, { class: index ? 'extra' : '', onclick: () => gallery(ids, index) });
     const panel = (title, ids) => h('section', { class: 'best-panel' }, h('h4', null, title),
       ids.length ? h('div', { class: 'best-photos n' + Math.min(ids.length, 3) },
         ids.map((id, k) => bestImg(ids, k)), ids.length > 1 ? h('span', { class: 'best-more no-print' }, '사진 ' + ids.length + '장') : null)
@@ -360,7 +353,7 @@
       h('section', { class: 'section print-page' }, h('div', { class: 'wrap wide' },
         h('div', { class: 'toolbar no-print' }, ySel,
           UI.canWriteBest() ? h('a', { class: 'btn', href: '#/kpi/upload?tab=best' }, '개선사항 등록') : null,
-          h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => window.print() }, '인쇄')),
+          h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => UI.print() }, '인쇄')),
         tabsEl, list)));
     load();
   });

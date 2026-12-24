@@ -152,7 +152,7 @@ const Plan = (() => {
     if (!libLoader) {
       libLoader = new Promise((resolve, reject) => {
         const s = document.createElement('script');
-        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+        UI.setLib(s, 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
         s.onload = () => resolve(window.XLSX);
         s.onerror = () => { libLoader = null; reject(new Error('엑셀 읽기 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.')); };
         document.head.append(s);

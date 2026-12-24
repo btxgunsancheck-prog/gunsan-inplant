@@ -6,7 +6,7 @@ const SheetJs = (() => {
     if (!p) {
       p = new Promise((resolve, reject) => {
         const s = document.createElement('script');
-        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+        UI.setLib(s, 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
         s.onload = () => resolve(window.XLSX);
         s.onerror = () => { p = null; reject(new Error('엑셀 읽기 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.')); };
         document.head.append(s);
@@ -117,7 +117,7 @@ window.P1Grid = function (body, ym, dept, data, alive) {
   body.replaceChildren(h('div', { class: 'p1-sheet print-page' },
     h('div', { class: 'p1-title' }, h('h2', null, '다기능 습숙표 (Flexibility Chart)'), h('span', { class: 'sub' }, dept + ' · ' + ym.replace('-', '년 ') + '월')),
     note && h('p', { class: 'sub no-print' }, note), box,
-    h('div', { class: 'row-btns no-print' }, save, h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => window.print() }, '인쇄'))));
+    h('div', { class: 'row-btns no-print' }, save, h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => UI.print() }, '인쇄'))));
 };
 
 /* ---------- P2 장비면허 명부 ----------

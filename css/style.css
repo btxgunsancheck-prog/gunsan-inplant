@@ -181,7 +181,7 @@ input:disabled { background: var(--bg-alt); color: var(--text-sub); }
 .toolbar.wrap-row { flex-wrap: wrap; align-items: center; }
 .toolbar.wrap-row input, .toolbar.wrap-row select { width: auto; flex: 1 1 130px; max-width: 240px; }
 .toolbar select { width: auto; }
-.metric-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.metric-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }
 .metric { display: block; background: var(--bg-alt); border-radius: 18px; padding: 22px; color: var(--text); }
 .metric:hover { text-decoration: none; opacity: 0.9; }
 .metric-name { font-weight: 700; margin-bottom: 10px; }
@@ -279,7 +279,8 @@ table.data select { min-height: 36px; padding: 4px 8px; font-size: 14px; width: 
 .perm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 16px; margin: 8px 0 12px; }
 .month-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .month-cell { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 12px; background: var(--bg-alt); }
-.month-cell.closed { background: rgba(11, 34, 130, 0.08); }
+.month-cell.closed { background: rgba(11, 34, 130, 0.08); font-size: inherit; color: inherit; }
+.month-cell .link { align-self: flex-start; text-align: left; }
 @media (max-width: 833px) { .month-grid { grid-template-columns: repeat(3, 1fr); } }
 .toolbar.wrap-row .check input { flex: none; width: 20px; max-width: 20px; }
 .toolbar.wrap-row .check { flex: none; }
@@ -1572,7 +1573,7 @@ a.seg-btn { text-decoration: none; }
 .sot-charts h3 { font-size: 15px; margin: 0 0 8px; text-align: center; }
 .sot-chart-sum th, .sot-chart-sum td { padding: 8px; text-align: center; }
 .sot-chart-box { position: relative; height: 260px; }
-@media (max-width: 900px) { .sot-charts { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .sot-charts { grid-template-columns: minmax(0, 1fr); } }
 @media print { .sot-sum { margin-bottom: 10mm; } .sot-charts { grid-template-columns: 170px 240px 1fr; break-inside: avoid; break-after: page; margin: 14mm 0 0; padding-bottom: 6mm; } .sot-chart-box { height: 210px; } .sot-chart-box canvas { width: 100% !important; height: 100% !important; } }
 .sot-list { display: grid; gap: 12px; margin-top: 14px; }
 .sot-ba { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
@@ -1685,3 +1686,46 @@ table.sot-grid .sot-q { text-align: left; }
 }
 /* 표 바로 아래 입력 줄(SOT 휴무 등록)은 표와 띄운다. */
 .table-scroll + .toolbar { margin-top: 14px; }
+
+/* 공지 전 전체 점검(2026-12-24): 화면 밖으로 넘치던 곳과 작은 입력 칸 */
+input[type='file'] { max-width: 100%; min-width: 0; }
+label.field, .field { min-width: 0; }
+.seg:empty { display: none; }
+.field > .tabs { width: 100%; max-width: none; margin-left: 0; margin-right: 0; justify-content: flex-start; }
+.row-btns:has(> .field) { align-items: flex-end; }
+.row-btns > .field { margin-bottom: 0; }
+.sot-chart-box { min-width: 0; }
+.sot-chart-box canvas { max-width: 100%; }
+.sum-card > div { min-width: 0; }
+@media (min-width: 834px) and (max-width: 1360px) { .sum-cards.four .sum-card { padding-left: 12px; padding-right: 8px; gap: 10px; } }
+.framed { padding: 40vh 20px 0; text-align: center; }
+@media (min-width: 601px) {
+  .toolbar input[type=date], .toolbar input[type=month] { flex: 0 1 190px; }
+}
+@media (max-width: 833px) {
+  input[type='file'] { width: 100%; }
+  .plan-month { flex-wrap: wrap; }
+  .plan-month select { min-width: 0; max-width: 100%; }
+  table.user-table td.pre { min-width: 260px; }
+  table.data select, table.data select:not([multiple]) { font-size: 16px; }
+  .field > .tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .field > .tabs .tab { padding: 6px 2px; word-break: keep-all; }
+  .center-tabs { grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); }
+  .center-tabs .tab { border-radius: 14px; padding: 8px 4px; word-break: keep-all; overflow-wrap: anywhere; }
+}
+@media (max-width: 600px) {
+  .sot-top .lib-tabs { margin: 4px 0 0; width: 100%; }
+  html[data-fs='2'] .toolbar .btn, html[data-fs='2'] .plan-pick .btn { white-space: normal; word-break: keep-all; line-height: 1.25; padding-left: 10px; padding-right: 10px; }
+}
+/* 하단 메뉴가 3~4개인 계정(게스트, 기타부서)은 개수에 맞춰 고르게 편다. */
+@media (max-width: 833px) {
+  .tabbar:not([hidden]):not(:has(> :nth-child(5))) { grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); }
+}
+
+/* 로그인 확인 뒤 받아 보여 주는 사진·파일(2026-12-24) */
+@media screen { img.photo-wait:not(.thumb-failed) { background: linear-gradient(100deg, #e9eef8 40%, #f6f8fd 50%, #e9eef8 60%) 0 0 / 200% 100%; animation: photo-wait 1.4s linear infinite; } }
+@keyframes photo-wait { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+button.file-chip { font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+button.file-chip:disabled { opacity: 0.7; cursor: progress; }
+.lightbox.loading::after { content: '사진을 불러오는 중'; position: absolute; top: 20px; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { img.photo-wait { animation: none !important; } }
