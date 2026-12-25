@@ -407,8 +407,6 @@
         qrImportBox(),
         h('h2', { class: 'block-h' }, '사진·첨부 파일 링크 공유'),
         shareOffBox(d.shareOffAt),
-        h('h2', { class: 'block-h' }, '공수 자료 지우기'),
-        purgeBox(d.purgeAt),
         h('h2', { class: 'block-h' }, '자동 백업'),
         h('p', null, d.backupTrigger ? '매주 일요일 새벽 3시에 자동 백업합니다(파일마다 최근 8개 보관).' : '자동 백업이 아직 예약되지 않았습니다.'),
         h('p', { class: 'sub' }, b ? '마지막 백업: ' + b.at + ' / ' + (b.ok ? '정상' : '실패') + ' / ' + b.message : '아직 백업한 기록이 없습니다.'));
@@ -437,28 +435,6 @@
       } catch (e) { info.textContent = '멈췄습니다. 다시 누르면 이어서 확인합니다. (' + e.message + ')'; }
       btn.disabled = false;
     } }, doneAt ? '다시 확인하고 끄기' : '링크 공유 모두 끄기');
-    return h('div', null, info, h('div', { class: 'row-btns' }, btn));
-  }
-
-  /* 2026-12-24 공수 자료를 사이트에서 빼기로 함. 지운 것이 확인되면 이 칸과 서버의 Purge.js는 다음 배포 때 뺀다. */
-  function purgeBox(doneAt) {
-    const info = h('p', { class: 'sub' }, doneAt ? '모두 지운 시각: ' + doneAt : '구글 시트와 자동 백업에 남아 있는 공수 자료(업무, STS, CAPA, 월별 기록, 계약 인원표)와 공수 작업 기록을 지웁니다. 지운 뒤에는 되돌릴 수 없습니다.');
-    const btn = h('button', { class: 'btn ghost', type: 'button', onclick: async () => {
-      if (!confirm('공수 자료와 기록을 모두 지울까요?\n\n구글 시트와 자동 백업에서 함께 지워지며 되돌릴 수 없습니다. 끝날 때까지 이 화면을 열어 두세요.')) return;
-      btn.disabled = true;
-      let sheets = 0, logs = 0, backups = 0, next = 0;
-      try {
-        for (;;) {
-          info.textContent = '지우는 중입니다. 확인한 백업 ' + backups + '개.';
-          const r = await Api.call('purgeMh', { next });
-          sheets += r.sheets; logs += r.logs; backups += r.backups;
-          if (r.done) break;
-          next = r.next;
-        }
-        info.textContent = '모두 지웠습니다. 시트 ' + sheets + '개, 작업 기록 ' + logs + '줄을 지웠고 백업 ' + backups + '개를 확인했습니다.';
-      } catch (e) { info.textContent = '멈췄습니다. 다시 누르면 남은 자료를 마저 지웁니다. (' + e.message + ')'; }
-      btn.disabled = false;
-    } }, doneAt ? '다시 확인하고 지우기' : '공수 자료 모두 지우기');
     return h('div', null, info, h('div', { class: 'row-btns' }, btn));
   }
 
