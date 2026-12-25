@@ -112,7 +112,6 @@ Router.add('/', (params, app) => {
     const name = (ct.ym.slice(0, 4) === String(new Date().getFullYear()) ? '' : ct.ym.slice(0, 4) + '년 ') + Number(ct.ym.slice(5)) + '월 마감';
     tasks.push(task('#/kpi/team', name, ct.done ? '완료' : '미완료' + (ct.more ? ' (외 ' + ct.more + '개월)' : ''), !ct.done));
   }
-  if (home.mhCapaDone !== undefined) tasks.push(task('#/manhour', '이번 달 생산 CAPA 입력', home.mhCapaDone ? '완료' : '미입력', !home.mhCapaDone));
   (home.awardTodo || []).forEach((t) => tasks.push(task(t.href, t.label, t.value, true)));
 
   const kpi = home.kpiHome || {};

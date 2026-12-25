@@ -70,7 +70,7 @@
       } catch (e) { msg.className = 'form-error'; msg.textContent = e.message; btn.disabled = false; }
     };
     return h('div', { class: 'lib-general-up' },
-      h('div', { class: 'mh-capa-row' }, UI.field('분류', cat), UI.field('제목', title)),
+      h('div', { class: 'form-cols' }, UI.field('분류', cat), UI.field('제목', title)),
       UI.field('파일', file, '한 파일 10MB까지(영상과 교육 자료는 100MB까지) · ' + TYPES_TEXT), msg, h('div', { class: 'row-btns' }, btn),
       h('p', { class: 'sub' }, '급여명세, 인사기록, 주민번호가 있는 명단처럼 개인정보가 든 파일은 올리지 마세요. 같은 제목으로 다시 올리면 예전 파일은 "이전 판"으로 남습니다.'));
   }
@@ -129,7 +129,7 @@
             } }, '삭제')));
       }) : [UI.empty(term ? '검색 결과가 없습니다.' : (cat ? cat + ' 자료가 없습니다.' : '등록된 자료가 없습니다.'), 'data')]));
       delBox.replaceChildren(...(data.deleted.length ? [h('details', { class: 'config' }, h('summary', null, '지운 자료 ' + data.deleted.length + '개'),
-        h('ul', { class: 'mh-hidden' }, data.deleted.map((x) => h('li', null, h('span', null, x.category + ' · ' + x.title + ' (' + x.name + ')'),
+        h('ul', { class: 'gone-list' }, data.deleted.map((x) => h('li', null, h('span', null, x.category + ' · ' + x.title + ' (' + x.name + ')'),
           h('button', { class: 'btn ghost', type: 'button', onclick: async () => {
             try { await Api.call('libraryRestore', { id: x.id }); UI.toast('되살렸습니다.'); load(); } catch (e) { UI.toast(e.message, true); }
           } }, '되살리기')))))] : []));

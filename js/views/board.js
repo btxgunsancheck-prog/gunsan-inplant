@@ -101,7 +101,7 @@
       try { p = await Api.call('boardGet', { id, thumbs: 480 }); } catch (e) { if (alive()) app.replaceChildren(UI.error(e.message, load)); return; }
       if (!alive()) return;
       const remove = async () => {
-        if (!confirm(board === 'plan' ? '이 생산계획 글을 삭제할까요?\n\n글을 지워도 QR장비점검 근무캘린더, 공수 현황의 월 생산량, 자료실에 보관한 원본 파일은 되돌아가지 않습니다. 계획이 바뀐 것이면 새 파일을 올려 주세요.' : '이 글을 삭제할까요? 첨부한 사진도 함께 삭제됩니다.')) return;
+        if (!confirm(board === 'plan' ? '이 생산계획 글을 삭제할까요?\n\n글을 지워도 QR장비점검 근무캘린더와 자료실에 보관한 원본 파일은 되돌아가지 않습니다. 계획이 바뀐 것이면 새 파일을 올려 주세요.' : '이 글을 삭제할까요? 첨부한 사진도 함께 삭제됩니다.')) return;
         try { await Api.call('boardDelete', { id }); UI.toast('삭제했습니다.'); App.refreshInit(); Router.go('/board/' + board); }
         catch (e) { UI.toast(e.message, true); }
       };
@@ -236,8 +236,6 @@
         ticket = res.ticket;
         if (draftKey) Store.draftClear(draftKey);
         calMsg = res.calendar ? (res.calendar.ok ? ' QR장비점검 근무캘린더(' + Number(res.calendar.ym.slice(5)) + '월)에도 반영했습니다' + (res.calendar.special ? '(특근 ' + res.calendar.special + '일).' : '.') : ' QR장비점검 근무캘린더에는 반영하지 못했습니다. 관리자에게 알려 주세요.') : '';
-        const mhr = res.calendar && res.calendar.mh;
-        if (mhr) calMsg += ' 공수 현황에 ' + Number(mhr.ym.slice(5)) + '월 생산 ' + mhr.prod + '대' + (mhr.contract !== null && mhr.contract !== undefined ? ', 계약 인원 ' + mhr.contract + '명(' + mhr.label + ')을 반영했습니다.' : '을 반영했습니다(계약 인원표를 올리면 계약 인원도 채워집니다).');
       } catch (err) { UI.toast(err.message, true); btn.disabled = false; return; }
       if (planOn && planBlob) {
         btn.textContent = '원본 보관 중(화면을 닫지 마세요)';
@@ -251,8 +249,8 @@
       planOn ? planBox : null, UI.field('제목', title), UI.field('내용', body),
       board === 'notice' && UI.has('NOTICE_WRITE') && h('label', { class: 'check' }, pinned, h('span', null, '상단 고정')),
       existing.length ? keep : null, board === 'plan' ? null : picker.el,
-      board === 'work' && !cur ? h('p', { class: 'sub work-note' }, '고객사 생산계획 배포분(화·목)은 제목을 "[생산계획] 12/17(목) 배포분"처럼 쓰고 파일을 첨부해 올려 주세요. 이 글은 생산계획 달력·QR 근무캘린더·공수 현황에 반영되지 않습니다. 달력에 반영할 월 생산계획은 생산계획 화면의 "생산계획 올리기"로 올립니다.') : null,
-      board === 'plan' && !cur ? h('p', { class: 'sub work-note' }, '이 화면은 월 생산계획을 달력·근무캘린더·공수 현황에 반영하는 용도입니다. 주 2회 고객사 배포분은 업무 게시판에 올려 주세요(반영되지 않음).') : null, h('div', { class: 'submit-bar' }, btn));
+      board === 'work' && !cur ? h('p', { class: 'sub work-note' }, '고객사 생산계획 배포분(화·목)은 제목을 "[생산계획] 12/17(목) 배포분"처럼 쓰고 파일을 첨부해 올려 주세요. 이 글은 생산계획 달력·QR 근무캘린더에 반영되지 않습니다. 달력에 반영할 월 생산계획은 생산계획 화면의 "생산계획 올리기"로 올립니다.') : null,
+      board === 'plan' && !cur ? h('p', { class: 'sub work-note' }, '이 화면은 월 생산계획을 달력·근무캘린더에 반영하는 용도입니다. 주 2회 고객사 배포분은 업무 게시판에 올려 주세요(반영되지 않음).') : null, h('div', { class: 'submit-bar' }, btn));
     const progress = ProgressBox(form);
     app.replaceChildren(UI.hero(cur ? '글 수정' : board === 'plan' ? '생산계획 올리기' : NAMES[board] + ' 글쓰기'), h('section', { class: 'section' }, form));
   }

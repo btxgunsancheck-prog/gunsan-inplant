@@ -103,7 +103,7 @@ const UI = {
     const kpi = path.match(/^\/kpi\/([1-4])(\/|$)/);
     if (kpi) return 7 + Number(kpi[1]);
     const rules = [[/^\/board\/notice/, 1], [/^\/board\/work/, 2], [/^\/(plan|board\/plan)/, 3], [/^\/qr/, 4], [/^\/pallet/, 5],
-      [/^\/(kpi|admin\/kpi)/, 7], [/^\/(suggest\/all|admin\/suggest)/, 13], [/^\/suggest/, 12], [/^\/(award|admin\/award)/, 14], [/^\/(admin|manhour)/, 19]];
+      [/^\/(kpi|admin\/kpi)/, 7], [/^\/(suggest\/all|admin\/suggest)/, 13], [/^\/suggest/, 12], [/^\/(award|admin\/award)/, 14], [/^\/admin/, 19]];
     const hit = rules.find((r) => r[0].test(path));
     return hit ? hit[1] : 0;
   },
@@ -124,7 +124,7 @@ const UI = {
       return el;
     }
     const key = Router.path().split('?')[0].split('/')[1] || '';
-    const art = ['board', 'kpi', 'suggest', 'award', 'admin', 'account', 'qr'].indexOf(key) >= 0 ? key : key === 'manhour' ? 'admin' : '';
+    const art = ['board', 'kpi', 'suggest', 'award', 'admin', 'account', 'qr'].indexOf(key) >= 0 ? key : '';
     return h('section', { class: 'hero', style: art ? '--hero-img:url(../assets/hero-' + art + '.svg)' : null },
       h('h1', null, title), sub && h('p', null, sub));
   },
@@ -254,7 +254,7 @@ const UI = {
     return h('div', { class: 'card-h' }, h('span', { class: 'ch-ico' }, UI.icon(icon)), h('h2', null, title),
       more && h('a', { class: 'more', href: more }, '더보기', UI.icon('arrow')));
   },
-  /* 그래프 공통 모양(2026-11-26, 공수 그래프 기준을 모든 그래프에): 눈금선을 지우고 모든 값을 숫자 레이블로 적는다.
+  /* 그래프 공통 모양(2026-11-26, 모든 그래프에 같은 기준): 눈금선을 지우고 모든 값을 숫자 레이블로 적는다.
      막대는 안에 들어가면 막대 가운데 흰 글자, 작으면 막대 끝 바깥. 선은 점 위에 선 색 글자(흰 테두리).
      값 형식은 그 축 눈금의 표시 방식(예: %)을 따른다. 쌓은 막대의 0은 적지 않는다. */
   chartLook(cfg) {

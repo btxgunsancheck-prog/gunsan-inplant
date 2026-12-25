@@ -49,7 +49,7 @@
     USER: '기본(로그인, 게시판, 건의, 소속 직 KPI)', KPI_VIEW_ALL: 'KPI 전체 열람', VIEW_EXEC: '열람 전용(사업부장)', NOTICE_WRITE: '공지 작성',
     'KPI_CHECK:물류1직': '물류1직 확인(직장)', 'KPI_CHECK:물류2직': '물류2직 확인(직장)', 'KPI_CHECK:물류3직': '물류3직 확인(직장)', 'KPI_CHECK:물류4직': '물류4직 확인(직장)',
     KPI_TEAM: '팀 KPI 관리, 월 마감', KPI_MANAGER: 'KPI 관리자(장비면허 전체, 표준서·습숙도 전 직)', UPLOAD_ABNORMAL: '이상발생 업로드', UPLOAD_INVENTORY: '순환재고 업로드',
-    SUGGEST_VIEW: '건의 전체 열람·답변', SUGGEST_READ: '건의 전체 열람(관제)', BEST_REVIEW: '우수개선 검토·선정(과장, 팀장)', PLAN_UPLOAD: '생산계획 등록(업무게시판에 생산계획표 올리기)', PALLET_WRITE: '팔레트 실적 등록(전담 작업자)', PALLET_CLOSE: '팔레트 계약 정산(월 마감·단가표·시간 분석, 팀장)', MANHOUR_EDIT: '공수 관리(생산 CAPA·업무·STS 수정, 공수 엑셀 올리기)', LIB_WRITE: '자료실 등록(회사 규정·지침, 안전·교육, 양식 올리기·지우기)', GUEST: '외부 열람(고객사 등, 우수개선현황과 피킹 게임만)', ADMIN: '관리자 메뉴 전체'
+    SUGGEST_VIEW: '건의 전체 열람·답변', SUGGEST_READ: '건의 전체 열람(관제)', BEST_REVIEW: '우수개선 검토·선정(과장, 팀장)', PLAN_UPLOAD: '생산계획 등록(업무게시판에 생산계획표 올리기)', PALLET_WRITE: '팔레트 실적 등록(전담 작업자)', PALLET_CLOSE: '팔레트 계약 정산(월 마감·단가표·시간 분석, 팀장)', LIB_WRITE: '자료실 등록(회사 규정·지침, 안전·교육, 양식 올리기·지우기)', GUEST: '외부 열람(고객사 등, 우수개선현황과 피킹 게임만)', ADMIN: '관리자 메뉴 전체'
   };
   const stateOf = (u) => (!u.site ? '미등록' : !u.active ? '사용 중지' : u.locked ? '잠김' : u.mustChange ? '첫 로그인 전' : '사용');
   const stateClass = { 사용: 'good', '사용 중지': 'bad', 잠김: 'bad', '첫 로그인 전': 'warn', 미등록: '' };
@@ -407,6 +407,8 @@
         qrImportBox(),
         h('h2', { class: 'block-h' }, '사진·첨부 파일 링크 공유'),
         shareOffBox(d.shareOffAt),
+        h('h2', { class: 'block-h' }, '공수 자료 지우기'),
+        purgeBox(d.purgeAt),
         h('h2', { class: 'block-h' }, '자동 백업'),
         h('p', null, d.backupTrigger ? '매주 일요일 새벽 3시에 자동 백업합니다(파일마다 최근 8개 보관).' : '자동 백업이 아직 예약되지 않았습니다.'),
         h('p', { class: 'sub' }, b ? '마지막 백업: ' + b.at + ' / ' + (b.ok ? '정상' : '실패') + ' / ' + b.message : '아직 백업한 기록이 없습니다.'));
@@ -438,6 +440,28 @@
     return h('div', null, info, h('div', { class: 'row-btns' }, btn));
   }
 
+  /* 2026-12-24 공수 자료를 사이트에서 빼기로 함. 지운 것이 확인되면 이 칸과 서버의 Purge.js는 다음 배포 때 뺀다. */
+  function purgeBox(doneAt) {
+    const info = h('p', { class: 'sub' }, doneAt ? '모두 지운 시각: ' + doneAt : '구글 시트와 자동 백업에 남아 있는 공수 자료(업무, STS, CAPA, 월별 기록, 계약 인원표)와 공수 작업 기록을 지웁니다. 지운 뒤에는 되돌릴 수 없습니다.');
+    const btn = h('button', { class: 'btn ghost', type: 'button', onclick: async () => {
+      if (!confirm('공수 자료와 기록을 모두 지울까요?\n\n구글 시트와 자동 백업에서 함께 지워지며 되돌릴 수 없습니다. 끝날 때까지 이 화면을 열어 두세요.')) return;
+      btn.disabled = true;
+      let sheets = 0, logs = 0, backups = 0, next = 0;
+      try {
+        for (;;) {
+          info.textContent = '지우는 중입니다. 확인한 백업 ' + backups + '개.';
+          const r = await Api.call('purgeMh', { next });
+          sheets += r.sheets; logs += r.logs; backups += r.backups;
+          if (r.done) break;
+          next = r.next;
+        }
+        info.textContent = '모두 지웠습니다. 시트 ' + sheets + '개, 작업 기록 ' + logs + '줄을 지웠고 백업 ' + backups + '개를 확인했습니다.';
+      } catch (e) { info.textContent = '멈췄습니다. 다시 누르면 남은 자료를 마저 지웁니다. (' + e.message + ')'; }
+      btn.disabled = false;
+    } }, doneAt ? '다시 확인하고 지우기' : '공수 자료 모두 지우기');
+    return h('div', null, info, h('div', { class: 'row-btns' }, btn));
+  }
+
   Router.add('/admin/data', (params, app) => {
     if (!UI.hasAny(['ADMIN', 'VIEW_EXEC'])) { app.replaceChildren(adminShell(null, UI.placeholder('권한이 없습니다'))); return; }
     const top = h('div');
@@ -456,7 +480,7 @@
     setTimeout(() => { const on = document.querySelector('.admin-side a.on'); if (on && on.parentNode.scrollWidth > on.parentNode.clientWidth) on.parentNode.scrollLeft = on.offsetLeft - 8; }, 0);
   }
   function adminShell(active, ...content) {
-    if (!canAdminMenu()) return h('div', null, ...content);
+    if (!canDashboard()) return h('div', null, ...content);
     const cur = (active || '#' + Router.path()).split('?')[0];
     /* 휴대폰에서는 메뉴가 가로로 흐르므로 지금 화면 메뉴가 보이도록 옮겨 둔다 */
     scrollSideOn();
@@ -513,7 +537,6 @@
   });
 
   Router.add('/admin', (params, app, alive) => {
-    if (!canDashboard() && canAdminMenu()) { location.replace('#/manhour'); return; }
     if (!UI.hasAny(['ADMIN', 'VIEW_EXEC', 'KPI_TEAM'])) { app.replaceChildren(adminShell(null, UI.placeholder('권한이 없습니다'))); return; }
     const main = h('div', { class: 'admin-main' }, UI.skeleton(8));
     const side = h('nav', { class: 'admin-side', 'aria-label': '관리자 메뉴' }, h('p', { class: 'admin-side-h' }, UI.icon('gear'), '관리자 메뉴'),

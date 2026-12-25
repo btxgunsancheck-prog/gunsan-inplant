@@ -43,7 +43,7 @@ const Api = (() => {
   /* 응답을 기다리는 시간(밀리초). 큰 파일과 오래 걸리는 계산은 서버 한도(6분)에 가깝게 기다린다. */
   const WAIT = 60000, PHOTO_WAIT = 120000, LONG_WAIT = 330000;
   const PHOTO = /^(photoUpload|uploadPhoto|photoDraft|photoAttach|photoGet|bestPhoto|licensePhotoAdd|kpiPhoto|suggestPhoto|licensePhoto)$/;
-  const LONG = /^(libraryUpload|libraryBigPart|libraryBigFinish|libraryFile|fileGet|shareOff|planFile|uploadOriginal|uploadFile|uploadSave|uploadInventory|historyImport|importUsers|qrImport|licenseImport|mhImport|mhMonthImport|mhContractImport|kpiNewYear|kpiReopen|targetSave)$/;
+  const LONG = /^(libraryUpload|libraryBigPart|libraryBigFinish|libraryFile|fileGet|shareOff|purgeMh|planFile|uploadOriginal|uploadFile|uploadSave|uploadInventory|historyImport|importUsers|qrImport|licenseImport|kpiNewYear|kpiReopen|targetSave)$/;
   const waitFor = (action) => (LONG.test(action) ? LONG_WAIT : PHOTO.test(action) ? PHOTO_WAIT : WAIT);
 
   /* 실패로 끝난 요청의 번호를 잠시 기억한다. 사람이 같은 내용으로 다시 눌러도 서버가 두 번 저장하지 않는다(서버 기억 10분). */
@@ -109,7 +109,7 @@ const Api = (() => {
   }
 
   /* 홈의 '내 할 일'을 바꾸는 저장. 성공하면 홈 값을 다시 받는다(받아 둔 예전 값이 남지 않게, 2026-12-15). */
-  const HOME_CHANGE = /^(kpiClose|kpiReopen|kpiSave|kpiConfirm|kpiExclude|uploadSave|uploadInventory|historyImport|mhCapaSave|awardRate|awardPick|awardProposal|awardReview)$/;
+  const HOME_CHANGE = /^(kpiClose|kpiReopen|kpiSave|kpiConfirm|kpiExclude|uploadSave|uploadInventory|historyImport|awardRate|awardPick|awardProposal|awardReview)$/;
 
   return {
     call(action, payload) {
