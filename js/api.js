@@ -108,10 +108,19 @@ const Api = (() => {
     }
   }
 
+  /* 서버 깨우기(2026-12-28). 로그인 화면이 뜨거나 비밀번호 칸을 누를 때 빈 요청을 미리 보내, 로그인을 눌렀을 때 연결과 서버 준비를 기다리지 않게 한다. */
+  let woke = 0;
+  function wake() {
+    if (Date.now() - woke < 45000) return;
+    woke = Date.now();
+    fetch(window.APP_CONFIG.API_URL).catch(() => { woke = 0; });
+  }
+
   /* 홈의 '내 할 일'을 바꾸는 저장. 성공하면 홈 값을 다시 받는다(받아 둔 예전 값이 남지 않게, 2026-12-15). */
   const HOME_CHANGE = /^(kpiClose|kpiReopen|kpiSave|kpiConfirm|kpiExclude|uploadSave|uploadInventory|historyImport|awardRate|awardPick|awardProposal|awardReview)$/;
 
   return {
+    wake,
     call(action, payload) {
       const done = new Promise((resolve, reject) => { queue.push({ action, payload, resolve, reject }); pump(); });
       if (HOME_CHANGE.test(action)) done.then(() => App.refreshInit()).catch(() => {});

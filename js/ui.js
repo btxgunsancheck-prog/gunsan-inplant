@@ -1,3 +1,16 @@
+/* 글꼴 붙이기. index.html에 두면 글꼴 서버가 늦을 때 화면 전체가 기다린다. '함께' 손글씨도 여기서 붙인다. */
+(() => {
+  const add = (href, integrity) => {
+    const l = document.createElement('link');
+    l.rel = 'stylesheet';
+    if (integrity) { l.integrity = integrity; l.crossOrigin = 'anonymous'; }
+    l.href = href;
+    document.head.append(l);
+  };
+  add('https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css', 'sha384-/uC/GIvKJ/9RN6i1izHoBY9ubYo60OAsQRNQ3NRFiNsN+N/MVQJHD5OYcZz6wvwn');
+  add('https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&text=%ED%95%A8%EA%BB%98&display=swap');
+})();
+
 /* 화면 도구. 사용자 입력은 항상 textContent로만 넣는다. */
 function h(tag, attrs, ...children) {
   const el = document.createElement(tag);

@@ -13,9 +13,10 @@ Views.login = function () {
   document.getElementById('nav').hidden = true;
   document.getElementById('tabbar').hidden = true;
   const app = document.getElementById('app');
+  Api.wake();
   const msg = h('p', { class: 'form-error', role: 'alert' });
   const emp = h('input', { name: 'empNo', placeholder: '사번을 입력하세요', autocomplete: 'username', autocapitalize: 'characters', spellcheck: 'false', required: true });
-  const pw = h('input', { name: 'password', type: 'password', placeholder: '비밀번호를 입력하세요', autocomplete: 'current-password', required: true });
+  const pw = h('input', { name: 'password', type: 'password', placeholder: '비밀번호를 입력하세요', autocomplete: 'current-password', required: true, onfocus: () => Api.wake() });
   const remember = h('input', { type: 'checkbox', name: 'remember' });
   const btn = h('button', { class: 'btn wide', type: 'submit' }, '로그인');
   const form = h('form', { class: 'login-form', onsubmit: async (e) => {
