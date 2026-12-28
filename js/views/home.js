@@ -20,7 +20,7 @@ const Home3D = (() => {
       const small = Math.max(window.innerWidth, screen.width || 0) < 1000;
       const size = phone ? 'm' : small ? '960' : '1920';
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const video = h('video', { class: 'scene-video' + (phone ? ' m' : ''), poster: V + (phone ? 'warehouse-m-poster.jpg' : 'warehouse-poster.jpg') + VER, muted: true, loop: true, playsinline: true, preload: reduced ? 'none' : 'auto', 'aria-hidden': 'true', tabindex: '-1' },
+      const video = h('video', { oncontextmenu: (e) => e.preventDefault(), class: 'scene-video' + (phone ? ' m' : ''), poster: V + (phone ? 'warehouse-m-poster.jpg' : 'warehouse-poster.jpg') + VER, muted: true, loop: true, playsinline: true, preload: reduced ? 'none' : 'auto', 'aria-hidden': 'true', tabindex: '-1' },
         h('source', { src: V + 'warehouse-' + size + '.webm' + VER, type: 'video/webm' }),
         h('source', { src: V + 'warehouse-' + size + '.mp4' + VER, type: 'video/mp4' }));
       video.muted = true;

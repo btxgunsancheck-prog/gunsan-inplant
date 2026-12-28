@@ -971,6 +971,7 @@ table.data select:not([multiple]) { padding-right: 30px; background-position: ri
 .tv-play .ico { width: 26px; height: 26px; fill: currentColor; margin-left: 3px; }
 .tv-thumb:hover .tv-play { transform: scale(1.08); }
 .vmodal { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, 0.88); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.vmodal video, .scene-video { -webkit-touch-callout: none; }
 .vmodal video { width: 100%; max-width: 1280px; max-height: 100%; background: #000; border-radius: 10px; }
 .vmodal-x { position: absolute; top: 10px; right: 14px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.18); color: #fff; font-size: 28px; line-height: 1; cursor: pointer; }
 @media print { .team-video, .vmodal { display: none !important; } }

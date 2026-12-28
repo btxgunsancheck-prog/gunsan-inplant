@@ -165,9 +165,10 @@ const UI = {
       h('img', { src, alt: '확대 사진' }));
     document.body.append(box);
   },
-  /* 영상 보기: 눌렀을 때만 영상을 불러온다. 닫기 버튼, 바깥 누르기, Esc로 닫는다. */
+  /* 영상 보기: 눌렀을 때만 영상을 불러온다. 닫기 버튼, 바깥 누르기, Esc로 닫는다.
+     저장 메뉴(우클릭, 재생기의 다운로드)는 숨긴다. 파일 주소를 아는 사람까지 막지는 못한다. */
   videoModal(src, poster, label) {
-    const video = h('video', { src, poster, controls: true, autoplay: true, playsinline: true, preload: 'metadata', 'aria-label': label || '영상' });
+    const video = h('video', { src, poster, controls: true, controlsList: 'nodownload', oncontextmenu: (e) => e.preventDefault(), autoplay: true, playsinline: true, preload: 'metadata', 'aria-label': label || '영상' });
     const onKey = (e) => { if (e.key === 'Escape') close(); };
     const close = () => { video.pause(); video.removeAttribute('src'); video.load(); box.remove(); document.removeEventListener('keydown', onKey); document.body.classList.remove('no-scroll'); };
     const box = h('div', { class: 'vmodal', role: 'dialog', 'aria-modal': 'true', 'aria-label': label || '영상', onclick: (e) => { if (e.target === box) close(); } },
