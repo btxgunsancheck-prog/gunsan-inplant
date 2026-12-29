@@ -102,6 +102,12 @@ Router.add('/', (params, app) => {
   const task = (href, label, value, hot) => (hot ? h('a', { class: 'task', href }, h('span', null, label), h('strong', { class: 'hot' }, value)) : null);
   (home.sotSign || []).forEach((s) => tasks.push(task('#/sot/month/' + s.ym, 'SOT ' + Number(s.ym.slice(5)) + '월 집계 ' + (s.report ? '저장(안전보건관리 현황보고용)' : '결재'), '대기', true)));
   if (home.qrSign) tasks.push(task('#/qr', 'QR장비점검 ' + Number(home.qrSign.ym.slice(5)) + '월 ' + (home.qrSign.report ? '집계 저장(안전보건관리 현황보고용)' : '월결재'), home.qrSign.report ? '대기' : home.qrSign.units.join(', '), true));
+  /* 면허 유효기간이 지난 인원: 팀장·공장·과장은 전체, 직장은 자기 직만, 당사자는 자기 것(서버가 골라 준다). 당사자 줄은 볼 화면이 없어 누를 수 없다. */
+  const licAll = (home.license && home.license.watch) || [], licRow = (label, list) => { if (list.length) tasks.push(task('#/kpi/monthly?tab=P2', label, list[0].name + (list.length > 1 ? ' 외 ' + (list.length - 1) + '명' : ''), true)); };
+  ((home.license && home.license.mine) || []).forEach((m) => tasks.push(h('div', { class: 'task' }, h('span', null, '내 ' + m.kind + (m.need === 'edu' ? ' 안전교육' : m.need ? ' 면허' : ' 면허 만료')), h('strong', { class: 'hot' }, m.need === 'edu' ? '필요' : m.need ? '미발급' : m.expires.replace(/-/g, '.')))));
+  licRow('면허 만료', licAll.filter((m) => !m.need));
+  licRow('안전교육 필요', licAll.filter((m) => m.need === 'edu'));
+  licRow('면허 미발급', licAll.filter((m) => m.need === 'none'));
   if (home.sot) tasks.push(task('#/sot', '오늘 SOT 안전점검', home.sot.done ? '완료' : '미점검', !home.sot.done));
   if (home.kpiMissing && UI.has('ADMIN')) tasks.push(task('#/admin/data', home.kpiMissing + '년 KPI 파일 만들기', '필요', true));
   if (u.perms.some((p) => p.startsWith('KPI_CHECK:'))) tasks.push(task('#/kpi/pending', 'KPI 확인 대기', (home.pending || 0) + '건', home.pending > 0));

@@ -1679,3 +1679,6 @@ button.file-chip:disabled { opacity: 0.7; cursor: progress; }
 .boot img { width: 172px; height: auto; }
 .boot i { width: 120px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, var(--line) 30%, var(--accent) 50%, var(--line) 70%) 0 0 / 200% 100%; animation: photo-wait 1.2s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .boot i { animation: none; } }
+
+/* 홈 '내 할 일': 좁은 칸에서 낱말 중간이 끊기지 않게(2026-12-29) */
+.task { word-break: keep-all; }
