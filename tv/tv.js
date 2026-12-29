@@ -52,6 +52,21 @@
   /* ---------- 우수개선 최신 8건 ---------- */
   const photos = new Map(); /* 사진 ID → 화면에 바로 쓸 수 있게 풀어 둔 그림 주소 */
   let cases = [];
+  /* 이 화면에서만 바로잡는 사진(원본은 그대로). turn: 시계 방향 각도, pos: 칸을 채울 때 보여 줄 쪽 */
+  const TWEAK = {
+    '1cfSXhYPt-jcquhSepdDUAiHITenqsge2': { pos: 'bottom' }, /* 안전펜스 개선 후: 아래쪽 볼라드가 보이게 */
+    '1KJoz_7X1JuJn-5O2Ix3xgbPyrfOvo6TT': { turn: 180 }, /* MCV 대차 개선 전 */
+    '1K5FKBkEa52O7-YOOTQ19VPjdfU5M5RLL': { turn: 90 } /* 장비 점검일지 개선 전 */
+  };
+  function turned(img, deg) {
+    const c = document.createElement('canvas'), side = deg % 180 !== 0, g = c.getContext('2d');
+    c.width = side ? img.naturalHeight : img.naturalWidth;
+    c.height = side ? img.naturalWidth : img.naturalHeight;
+    g.translate(c.width / 2, c.height / 2);
+    g.rotate(deg * Math.PI / 180);
+    g.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+    return c.toDataURL('image/jpeg', 0.92);
+  }
   const oneLine = (s) => String(s || '').replace(/\s*\n\s*-?\s*/g, ' ').replace(/\s+/g, ' ').trim();
 
   /* 문제점은 '- '로 나눈 줄만 줄을 바꾸고, 문장 중간의 줄바꿈은 잇는다 */
@@ -69,7 +84,8 @@
     const img = new Image();
     img.src = src;
     try { await img.decode(); } catch (e) { return false; }
-    photos.set(id, src);
+    const fix = TWEAK[id];
+    photos.set(id, fix && fix.turn ? turned(img, fix.turn) : src);
     return true;
   }
   async function loadCases() {
@@ -105,6 +121,7 @@
       ['blur', 'main'].forEach((c) => { const img = el('img', c); img.src = photos.get(id); img.alt = ''; shot.append(img); });
       /* 가로 사진은 칸을 꽉 채우고(위아래가 조금 잘림), 세로 사진은 전체가 보이게 둔다 */
       const main = shot.lastChild, fill = () => main.classList.toggle('fill', main.naturalWidth / main.naturalHeight > 1.2);
+      if (TWEAK[id] && TWEAK[id].pos) main.style.objectPosition = TWEAK[id].pos;
       if (main.complete && main.naturalWidth) fill(); else main.onload = fill;
       shot.append(el('b', '', name));
       box.append(shot, el('p', 'cap', cap));
