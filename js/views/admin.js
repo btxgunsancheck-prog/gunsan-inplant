@@ -49,7 +49,7 @@
     USER: '기본(로그인, 게시판, 건의, 소속 직 KPI)', KPI_VIEW_ALL: 'KPI 전체 열람', VIEW_EXEC: '열람 전용(사업부장)', NOTICE_WRITE: '공지 작성',
     'KPI_CHECK:물류1직': '물류1직 확인(직장)', 'KPI_CHECK:물류2직': '물류2직 확인(직장)', 'KPI_CHECK:물류3직': '물류3직 확인(직장)', 'KPI_CHECK:물류4직': '물류4직 확인(직장)',
     KPI_TEAM: '팀 KPI 관리, 월 마감', KPI_MANAGER: 'KPI 관리자(장비면허·표준서·습숙도·교육이행 전 직 보기와 고치기, 직장에게는 주지 않음)', MONTHLY_VIEW: '월 입력 전 직 보기(고치기 없음)', UPLOAD_ABNORMAL: '이상발생 업로드', UPLOAD_INVENTORY: '순환재고 업로드',
-    SUGGEST_VIEW: '건의 전체 열람·답변', SUGGEST_READ: '건의 전체 열람(관제)', BEST_REVIEW: '우수개선 검토·선정(과장, 팀장)', PLAN_UPLOAD: '생산계획 등록(업무게시판에 생산계획표 올리기)', PALLET_WRITE: '팔레트 실적 등록(전담 작업자)', PALLET_CLOSE: '팔레트 계약 정산(월 마감·단가표·시간 분석, 팀장)', LIB_WRITE: '자료실 등록(회사 규정·지침, 안전·교육, 양식 올리기·지우기)', GUEST: '외부 열람(고객사 등, 우수개선현황과 피킹 게임만)', ADMIN: '관리자 메뉴 전체'
+    SUGGEST_VIEW: '(사용 안 함) 건의는 팀장만 열람', SUGGEST_READ: '(사용 안 함) 건의는 팀장만 열람', BEST_REVIEW: '우수개선 검토·선정(과장, 팀장)', PLAN_UPLOAD: '생산계획 등록(업무게시판에 생산계획표 올리기)', PALLET_WRITE: '팔레트 실적 등록(전담 작업자)', PALLET_CLOSE: '팔레트 계약 정산(월 마감·단가표·시간 분석, 팀장)', LIB_WRITE: '자료실 등록(회사 규정·지침, 안전·교육, 양식 올리기·지우기)', GUEST: '외부 열람(고객사 등, 우수개선현황과 피킹 게임만)', ADMIN: '관리자 메뉴 전체'
   };
   const stateOf = (u) => (!u.site ? '미등록' : !u.active ? '사용 중지' : u.locked ? '잠김' : u.mustChange ? '첫 로그인 전' : '사용');
   const stateClass = { 사용: 'good', '사용 중지': 'bad', 잠김: 'bad', '첫 로그인 전': 'warn', 미등록: '' };
@@ -527,7 +527,7 @@
         UI.hero('관리자 대시보드', '처리할 일과 운영 현황을 한눈에 확인합니다.'),
         h('div', { class: 'stat-grid' },
           stat('#/admin/kpi', 'todo', 'KPI 확인 대기', d.pending + '건', d.pending ? 'warn' : ''),
-          stat('#/admin/suggest', 'chat', '답변 전 건의', d.suggestOpen + '건', d.suggestOpen ? 'warn' : ''),
+          d.recent ? stat('#/admin/suggest', 'chat', '답변 전 건의', d.suggestOpen + '건', d.suggestOpen ? 'warn' : '') : null,
           stat('#/admin/award', 'trophy', '개선 제안 결정 대기', d.proposals === null ? '-' : d.proposals + '건', d.proposals ? 'warn' : ''),
           stat('#/admin/users', 'people', '사용 중 직원', d.users.active + '명', d.users.locked ? 'bad' : ''),
           d.usage ? stat('#/admin/usage', 'clock', '이번 주 접속', d.usage.week + ' / ' + d.usage.total + '명') : null,
@@ -536,12 +536,12 @@
         d.users.locked ? h('p', { class: 'note' }, '로그인 잠금 상태 직원이 ' + d.users.locked + '명 있습니다. 사용자 관리에서 잠금을 풀 수 있습니다.') : null,
         h('div', { class: 'panel-grid' },
           h('div', { class: 'panel' }, UI.cardHead('chart', '직별 이번 달 KPI 달성 비율', '#/admin/kpi'), h('div', { class: 'chart-area' }, canvas)),
-          h('div', { class: 'panel' }, UI.cardHead('chat', '최근 건의사항', '#/admin/suggest'),
+          d.recent ? h('div', { class: 'panel' }, UI.cardHead('chat', '최근 건의사항', '#/admin/suggest'),
             d.recent.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'data click' }, h('thead', null, h('tr', null, ['분류', '제목', '등록일', '상태'].map((x) => h('th', null, x)))),
               h('tbody', null, d.recent.map((r) => h('tr', { onclick: () => { location.hash = '#/suggest/view/' + r.id; } },
                 h('td', null, r.category), h('td', { class: 'c-title' }, r.title), h('td', null, UI.dateOnly(r.created)),
                 h('td', null, h('span', { class: 'chip ' + ({ 검토중: 'warn', 답변완료: 'good' }[r.status] || '') }, r.status)))))))
-              : UI.empty('등록된 건의가 없습니다.', 'feedback', true))));
+              : UI.empty('등록된 건의가 없습니다.', 'feedback', true)) : null));
       const pct = (k) => { const t = k.G + k.Y + k.R; return t ? Math.round(k.G / t * 100) : 0; };
       const s = document.createElement('script');
       const draw = () => new window.Chart(canvas, UI.chartLook({ type: 'bar', data: { labels: depts, datasets: [{ label: '달성 비율(%)', data: depts.map((x) => pct(d.kpi[x])), backgroundColor: '#0b2282', borderRadius: 6, maxBarThickness: 48 }] },

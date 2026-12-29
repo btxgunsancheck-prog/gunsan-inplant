@@ -2,7 +2,6 @@
 (() => {
   const STATUS = ['접수', '검토중', '답변완료'];
   const chipClass = { 접수: '', 검토중: 'warn', 답변완료: 'good' };
-  const canRead = () => !UI.has('VIEW_EXEC') && (UI.hasAny(['SUGGEST_VIEW', 'SUGGEST_READ']) || ((App.user && App.user.perms) || []).some((p) => p.startsWith('KPI_CHECK:')));
 
   function list(items, empty) {
     if (!items.length) return UI.empty(empty, 'feedback');
@@ -70,14 +69,14 @@
   });
 
   Router.add('/suggest/all', (params, app, alive) => {
-    if (!canRead()) { app.replaceChildren(UI.placeholder('권한이 없습니다')); return; }
+    if (!suggestLead()) { app.replaceChildren(UI.placeholder('권한이 없습니다')); return; }
     let page = 1;
     const status = UI.select('status', STATUS, '', '전체 상태');
     const info = h('p', { class: 'sub' });
     const body = h('div', null, UI.skeleton(6));
     const load = () => Api.call('suggestAll', { status: status.value, page }).then((d) => {
       if (!alive()) return;
-      info.textContent = (d.scope === 'all' ? '전체 건의' : d.scope + ' 건의') + ' ' + d.total + '건';
+      info.textContent = '전체 건의 ' + d.total + '건';
       fill(body, list(d.items, '건의가 없습니다.'), UI.pager(d.page, d.size, d.total, (n) => { page = n; load(); }) || '');
     }, (e) => { if (alive()) body.replaceChildren(UI.error(e.message, load)); });
     status.onchange = () => { page = 1; load(); };

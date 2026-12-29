@@ -5,6 +5,8 @@ const ADMIN_MENU = [
   ['#/admin/kpi', 'chart', 'KPI 팀 현황'], ['#/admin/suggest', 'chat', '건의사항 관리'], ['#/admin/award', 'trophy', '우수사원 관리'],
   ['#/admin/license?tab=P2', 'lock', '장비면허 명부'], ['#/admin/targets', 'list', '목표·평가기준'], ['#/admin/usage', 'clock', '접속 현황'], ['#/admin/data', 'gear', '데이터 관리']
 ];
+/* 남의 건의를 보는 사람은 팀장뿐(서버 suggestLead_와 같은 조건) */
+const suggestLead = () => !UI.has('VIEW_EXEC') && !!App.user && String(App.user.rank || '').trim() === '팀장';
 /* 관리 메뉴와 관리자 왼쪽 메뉴를 볼 수 있는 사람: 관리 권한자, 열람 전용, 팀 KPI 담당 */
 const canDashboard = () => UI.hasAny(['ADMIN', 'VIEW_EXEC', 'KPI_TEAM']);
 const Nav = (() => {
@@ -59,7 +61,7 @@ const Nav = (() => {
     if (UI.hasAny(['UPLOAD_ABNORMAL', 'UPLOAD_INVENTORY', 'ADMIN', 'VIEW_EXEC'])) quick.push(link('업로드 이력', '#/kpi/upload'));
     const join = [];
     if (!UI.has('VIEW_EXEC')) join.push(link('건의하기', '#/suggest'), link('내 건의', '#/suggest/mine'));
-    if (!UI.has('VIEW_EXEC') && (UI.hasAny(['SUGGEST_VIEW', 'SUGGEST_READ']) || u.perms.some((p) => p.startsWith('KPI_CHECK:')))) join.push(link('전체 건의', '#/suggest/all'));
+    if (suggestLead()) join.push(link('전체 건의', '#/suggest/all'));
     join.push(link('우수사원 평가', '#/award'));
     /* 관리(2026-11-25 사용자 결정): 위 메뉴의 관리에는 관리자 대시보드만 둔다. 나머지 관리 화면은 대시보드 왼쪽 메뉴에서 오간다. */
     const admin = canDashboard() ? [link('관리자 대시보드', '#/admin')] : [];
