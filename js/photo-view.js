@@ -90,20 +90,24 @@ const Photos = (() => {
     if (x.isIntersecting) { seer.unobserve(x.target); load(x.target); }
   }), { rootMargin: '800px' }) : null;
 
+  /* 화면에 보일 때 fetchUrl()로 사진을 받는 img. 인쇄 전에는 loadAll이 남은 사진을 모두 받는다. */
+  const lazy = (img, fetchUrl) => {
+    img.classList.add('photo-wait');
+    img.loadPhoto = () => fetchUrl().then((url) => { img.src = url; return img.decode ? img.decode().catch(() => {}) : null; }, () => { img.classList.add('thumb-failed'); img.title = '사진을 불러오지 못했습니다'; })
+      .then(() => img.classList.remove('photo-wait'));
+    if (seer) seer.observe(img); else load(img);
+    return img;
+  };
+
   return {
-    get,
+    get, lazy, BLANK,
     /* 글·목록과 함께 온 작은 사진 */
     seed(t) { Object.keys(t.photos).forEach((id) => { if (!got.has(t.size + '|' + id)) store(id, t.size, t.photos[id]); }); },
     /* 화면에 보일 때 스스로 사진을 받는 img */
     img(id, size, attrs) {
       const key = size + '|' + id;
       const img = h('img', Object.assign({ alt: '첨부 사진' }, attrs, { src: got.get(key) || BLANK }));
-      if (got.has(key)) return img;
-      img.classList.add('photo-wait');
-      img.loadPhoto = () => get(id, size).then((url) => { img.src = url; return img.decode ? img.decode().catch(() => {}) : null; }, () => { img.classList.add('thumb-failed'); img.title = '사진을 불러오지 못했습니다'; })
-        .then(() => img.classList.remove('photo-wait'));
-      if (seer) seer.observe(img); else load(img);
-      return img;
+      return got.has(key) ? img : lazy(img, () => get(id, size));
     },
     /* 크게 보기의 img를 바꾼다. 받는 동안은 이미 받은 작은 사진을 보여 준다. */
     show(img, id) {
