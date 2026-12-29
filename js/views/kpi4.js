@@ -35,10 +35,14 @@ window.P1Grid = function (body, ym, dept, data, alive) {
   const fromLevels = src && Array.isArray(src.levels);
   let procs = src ? (src.processes || []).map((x) => x.name) : (data.standardProcesses || []).slice();
   let people = src ? (src.people || []).map((x) => x.name) : data.roster.slice();
+  const srcPeople = people.slice();
+  /* 직장은 평가하는 사람이라 평가 대상에서 뺀다(마감된 달의 기록은 그대로 둔다) */
+  if (!data.closed) people = people.filter((x) => !(data.chiefs || []).includes(x));
+  const srcCol = people.map((x) => srcPeople.indexOf(x));
   if (!procs.length) procs = [''];
   if (!people.length) people = [''];
-  let levels = procs.map((p, i) => people.map((q, j) => (fromLevels && src.levels[i] ? Number(src.levels[i][j]) || 0 : 0)));
-  const ro = data.closed;
+  let levels = procs.map((p, i) => people.map((q, j) => (fromLevels && src.levels[i] ? Number(src.levels[i][srcCol[j]]) || 0 : 0)));
+  const ro = data.closed || data.canEdit === false;
   const box = h('div');
   const r1 = (n) => Math.round(n * 10) / 10;
 
@@ -86,12 +90,13 @@ window.P1Grid = function (body, ym, dept, data, alive) {
         [['공정당 습숙인원수', r1(c.avgA) + ' / 목표 ' + r1(c.tA)], ['인당 습숙공정수', r1(c.avgB) + ' / 목표 ' + r1(c.tB)],
           ['목표 달성 인원', c.okPeople + ' / ' + c.Q.length + '명'], ['다기능 습숙도(KPI)', pct(c.value)]]
           .map(([a, b]) => h('div', null, h('span', { class: 'sub' }, a), h('strong', null, b)))),
+      /* 단계 설명: 표를 채우면서 바로 볼 수 있게 표 위에, 위의 숫자 칸과 같은 너비로 네 칸(2026-12-29) */
+      h('div', { class: 'p1-legend' }, h('ol', null, P1_STEPS.map(([a, b], i) => h('li', null, p1Mark(i + 1), h('div', null, h('strong', null, a), h('span', null, b))))),
+        !ro && h('p', { class: 'sub' }, '칸을 누를 때마다 단계가 하나씩 올라갑니다(4단계 다음은 0). PC에서는 오른쪽 버튼으로 한 단계 내립니다. 4단계를 모두 채운 칸만 습숙으로 셉니다.')),
       h('div', { class: 'table-wrap p1-wrap' }, h('table', { class: 'data p1-table' }, h('thead', null, head), h('tbody', null, rows, foot))),
       !ro && h('div', { class: 'row-btns no-print' },
         h('button', { class: 'btn ghost', type: 'button', onclick: () => { procs.push(''); levels.push(people.map(() => 0)); body.dirty = true; draw(); } }, '공정 추가'),
-        h('button', { class: 'btn ghost', type: 'button', onclick: () => { people.push(''); levels.forEach((row) => row.push(0)); body.dirty = true; draw(); } }, '인원 추가')),
-      h('div', { class: 'p1-legend' }, h('span', { class: 'sub' }, '칸을 누를 때마다 단계가 하나씩 올라갑니다(4단계 다음은 0). PC에서는 오른쪽 버튼으로 한 단계 내립니다. 4단계를 모두 채운 칸만 습숙으로 셉니다.'),
-        h('dl', null, P1_STEPS.map(([a, b], i) => [h('dt', null, p1Mark(i + 1), a), h('dd', null, b)]))));
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => { people.push(''); levels.forEach((row) => row.push(0)); body.dirty = true; draw(); } }, '인원 추가')));
   }
 
   const save = h('button', { class: 'btn wide', type: 'button', disabled: ro, onclick: async () => {
@@ -109,7 +114,7 @@ window.P1Grid = function (body, ym, dept, data, alive) {
     } catch (e) { UI.toast(e.message, true); }
     save.disabled = false;
   } }, '저장');
-  const note = ro ? '마감된 월이라 수정할 수 없습니다.'
+  const note = data.canEdit === false ? '보기 전용입니다. 입력은 그 직 직장과 KPI 관리자가 합니다.' : ro ? '마감된 월이라 수정할 수 없습니다.'
     : !data.detail && data.prev ? '지난달 내용을 불러왔습니다. 바뀐 부분만 고치고 저장해 주세요.'
       : src && !fromLevels ? '예전 방식으로 저장된 자료라 단계 칸이 비어 있습니다. 칸을 눌러 새로 입력해 주세요.'
         : !src ? '처음 입력하는 달입니다. 공정은 표준서 목록, 인원은 직 명단에서 가져왔습니다.' : '';
@@ -117,7 +122,7 @@ window.P1Grid = function (body, ym, dept, data, alive) {
   body.replaceChildren(h('div', { class: 'p1-sheet print-page' },
     h('div', { class: 'p1-title' }, h('h2', null, '다기능 습숙표 (Flexibility Chart)'), h('span', { class: 'sub' }, dept + ' · ' + ym.replace('-', '년 ') + '월')),
     note && h('p', { class: 'sub no-print' }, note), box,
-    h('div', { class: 'row-btns no-print' }, save, h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => UI.print() }, '인쇄'))));
+    h('div', { class: 'row-btns no-print' }, data.canEdit !== false && save, h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => UI.print() }, '인쇄'))));
 };
 
 /* ---------- P2 장비면허 보유현황 ----------
@@ -235,7 +240,7 @@ window.LicenseBox = function (box, alive) {
         h('button', { class: 'btn ghost pc-only', type: 'button', onclick: () => UI.print() }, '인쇄')),
       h('div', { class: 'lic-title' }, h('h2', null, '비트리플 사내물류팀 건설기계조종사 면허 보유현황'), h('span', { class: 'sub' }, 'DATA : ' + stamp.slice(0, 10).replace(/-/g, '/'))),
       rows.length ? board : UI.empty('등록된 인원이 없습니다.', 'board', true),
-      h('p', { class: 'sub no-print' }, (d.canImport ? '' : '내 직 인원만 보입니다. ') + '면허증과 이수증은 개인정보라 KPI 관리자와 소속 직장만 볼 수 있습니다.'),
+      h('p', { class: 'sub no-print' }, (d.all || d.canImport ? '' : '내 직 인원만 보입니다. ') + '면허증과 이수증은 개인정보라 지정된 관리자와 소속 직장만 볼 수 있습니다.'),
       d.canEdit && h('div', { class: 'no-print' }, bulkPhotos(d.rows.filter((r) => r.canEdit), load), d.canImport && window.LicenseImportBox ? window.LicenseImportBox(load, d.rows) : null));
   }
 

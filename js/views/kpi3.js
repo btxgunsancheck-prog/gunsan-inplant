@@ -17,10 +17,13 @@
     if ((App.home.kpiYears || []).includes(String(prev))) for (let m = 12; m >= 1; m--) out.push(prev + '-' + pad(m));
     return out;
   };
-  const inputDepts = () => (UI.has('KPI_MANAGER') ? KpiData.DEPTS : KpiData.DEPTS.filter((x) => UI.has('KPI_CHECK:' + x)));
+  /* 직장은 자기 직만, KPI 관리자와 전 직 보기 권한자는 전 직 */
+  const inputDepts = () => (UI.hasAny(['KPI_MANAGER', 'MONTHLY_VIEW']) ? KpiData.DEPTS : KpiData.DEPTS.filter((x) => UI.has('KPI_CHECK:' + x)));
 
   function p3Form(body, ym, dept, data) {
+    const ro = data.closed || data.canEdit === false;
     const rows = ((data.detail && data.detail.rows) || []).map((r) => Object.assign({}, r));
+    if (!rows.length && data.canEdit === false) { body.replaceChildren(UI.empty('입력한 교육 내역이 없습니다.', 'board', true)); return; }
     if (!rows.length) rows.push({ date: ym + '-01', topic: '', target: '', attend: '' });
     const box = h('div', { class: 'list-edit' });
     const draw = () => box.replaceChildren(...rows.map((r, i) => h('div', { class: 'edu-row' },
@@ -32,13 +35,14 @@
     draw();
     const have = ((data.detail && data.detail.photos) || []).length;
     const picker = PhotoPicker(Math.max(0, 3 - have), '교육 자료', null, { file: true });
-    const btn = h('button', { class: 'btn wide', type: 'button', disabled: data.closed });
+    const btn = h('button', { class: 'btn wide', type: 'button', disabled: ro });
     btn.textContent = '저장';
     const wrap = h('div', { class: 'narrow' },
-      data.closed ? h('p', { class: 'sub' }, '마감된 월이라 수정할 수 없습니다.') : '',
+      ro ? h('p', { class: 'sub' }, data.canEdit === false ? '보기 전용입니다. 입력은 그 직 직장과 KPI 관리자가 합니다.' : '마감된 월이라 수정할 수 없습니다.') : '',
       h('div', { class: 'field' }, h('span', { class: 'field-label' }, '교육 내역'), box),
-      h('button', { class: 'btn ghost', type: 'button', onclick: () => { rows.push({ date: ym + '-01', topic: '', target: '', attend: '' }); draw(); } }, '행 추가'),
-      picker.el, btn);
+      data.canEdit !== false && [h('button', { class: 'btn ghost', type: 'button', onclick: () => { rows.push({ date: ym + '-01', topic: '', target: '', attend: '' }); draw(); } }, '행 추가'),
+        picker.el, btn]);
+    if (data.canEdit === false) box.querySelectorAll('input, button').forEach((x) => { if (x.tagName === 'BUTTON') x.remove(); else x.disabled = true; });
     const progress = ProgressBox(wrap);
     btn.onclick = async () => {
       btn.disabled = true;
@@ -56,10 +60,11 @@
   function q1Form(body, dept, alive) {
     const list = h('div');
     const reload = () => { list.replaceChildren(UI.skeleton(3)); q1List(list, dept, alive); };
-    body.replaceChildren(
-      h('h2', { class: 'block-h' }, '작업표준서(TIS) 올리기'),
+    const canEdit = UI.has('KPI_MANAGER') || UI.checkDepts().includes(dept);
+    fill(body,
+      canEdit && [h('h2', { class: 'block-h' }, '작업표준서(TIS) 올리기'),
       h('p', { class: 'sub' }, '직의 작업표준서 엑셀 파일을 올리면 TIS 시트(공정) 수만큼 표준서 실적이 잡히고, 파일은 자료실에서 누구나 내려받을 수 있습니다.'),
-      window.TisUpload({ depts: [dept], dept, onDone: reload }),
+      window.TisUpload({ depts: [dept], dept, onDone: reload })],
       h('h2', { class: 'block-h' }, dept + ' 표준서 목록'), list);
     reload();
   }

@@ -1008,15 +1008,22 @@ table.data select:not([multiple]) { padding-right: 30px; background-position: ri
 .p1-btn.lv4 .p1-mark i.on { background: #4caf50; color: #fff; }
 .p1-foot th, .p1-foot td { background: #fafbfd; border-top: 1px solid var(--line); }
 .p1-table .p1-foot td, .p1-table .p1-foot td.num { text-align: center; }
-.p1-legend { margin-top: 14px; }
-.p1-legend dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 10px 0 0; align-items: center; font-size: 14px; }
-.p1-legend dt { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.p1-legend dd { margin: 0; color: var(--text-sub); }
-.p1-legend .p1-mark { grid-template-columns: 14px 14px; grid-template-rows: 12px 12px; }
-.p1-legend .p1-mark i { font-size: 8px; }
+.p1-legend { margin-bottom: 14px; }
+.p1-legend ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.p1-legend li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line-soft); border-radius: 12px; font-size: 13px; line-height: 1.45; word-break: keep-all; }
+.p1-legend li > div { display: flex; flex-direction: column; min-width: 0; }
+.p1-legend li div span { color: var(--text-sub); }
+.p1-legend .p1-mark { flex: none; grid-template-columns: 16px 16px; grid-template-rows: 14px 14px; }
+.p1-legend .p1-mark i { font-size: 9px; }
+.p1-legend p { margin: 8px 0 0; }
+.p1-sheet > p.sub { margin: 0 0 10px; }
 @media (max-width: 833px) {
-  .p1-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .p1-summary, .p1-legend ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .p1-proc input.p1-name { width: 110px !important; }
+}
+@media screen and (max-width: 640px) {
+  .p1-legend ol { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .p1-legend li { padding: 8px 12px; }
 }
 @media print {
   .p1-wrap { max-height: none; }
@@ -1028,6 +1035,8 @@ table.data select:not([multiple]) { padding-right: 30px; background-position: ri
   .p1-mark i.on { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .p1-summary > div { padding: 4px 8px; }
   .p1-legend .sub { display: none; }
+  .p1-legend ol { gap: 4px; }
+  .p1-legend li { padding: 3px 6px; gap: 6px; font-size: 8px; }
 }
 
 .picker-x.mini { position: static; width: 20px; height: 20px; font-size: 13px; line-height: 1; }

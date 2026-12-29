@@ -51,7 +51,7 @@ const Nav = (() => {
     const quick = [];
     if (!UI.has('VIEW_EXEC')) quick.push(link('실적 작성', '#/kpi/write'));
     if (u.perms.some((p) => p.startsWith('KPI_CHECK:'))) quick.push(link('확인 대기', '#/kpi/pending'));
-    if (!UI.has('VIEW_EXEC') && (UI.has('KPI_MANAGER') || u.perms.some((p) => p.startsWith('KPI_CHECK:')))) quick.push(link('월 입력(직장)', '#/kpi/monthly'));
+    if (!UI.has('VIEW_EXEC') && (UI.hasAny(['KPI_MANAGER', 'MONTHLY_VIEW']) || u.perms.some((p) => p.startsWith('KPI_CHECK:')))) quick.push(link('월 입력(직장)', '#/kpi/monthly'));
     if (viewAll) quick.push(link('미팅용 보기', '#/kpi/meeting'));
     if (App.home.sotView) quick.push(link('위험요소 진도관리', '#/sot/ledger'));
     /* 관리자 직급은 실적 업로드(관제)에서 개선사항만 등록한다 */
