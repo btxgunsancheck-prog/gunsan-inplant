@@ -126,8 +126,24 @@ window.P1Grid = function (body, ym, dept, data, alive) {
 const LIC_SLOTS = [['photo', '면허증'], ['cert', '안전교육 이수증']];
 const licNote = (v) => String(v || '').replace(/유효기간\s*[:：]?\s*\d{2,4}\s*[.\-/]\s*\d{1,2}\s*[.\-/]\s*\d{1,2}\.?/g, '').trim(); /* 유효기간은 따로 보여 주므로 비고에 적힌 같은 말은 뺀다 */
 const licDept = (d) => (d === '팀' ? '직외' : d);
+/* 돌아간 사진을 시계 방향으로 deg도 돌린 그림 주소 */
+const licTurn = async (url, deg) => {
+  if (!deg) return url;
+  const img = new Image();
+  await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = () => reject(new Error('사진을 불러오지 못했습니다.')); img.src = url; });
+  const w = img.naturalWidth, hh = img.naturalHeight, side = deg % 180 !== 0;
+  const c = document.createElement('canvas');
+  c.width = side ? hh : w;
+  c.height = side ? w : hh;
+  const g = c.getContext('2d');
+  g.translate(c.width / 2, c.height / 2);
+  g.rotate(deg * Math.PI / 180);
+  g.drawImage(img, -w / 2, -hh / 2);
+  return c.toDataURL('image/jpeg', 0.92);
+};
 
-window.LicenseBox = function (host, alive) {
+window.LicenseBox = function (box, alive) {
+  const host = h('div', { class: 'lic-host' }); /* box는 다른 탭과 함께 쓰므로 안에 따로 둔다 */
   const KINDS = ['지게차', '건설기계'];
   const today = App.home.today || new Date().toISOString().slice(0, 10);
   const got = new Map(); /* 사진 표시 -> data 주소 */
@@ -154,12 +170,12 @@ window.LicenseBox = function (host, alive) {
   }));
   const at = (r, slot, index) => ({ rowNo: r.rowNo, name: r.v[0], slot, index });
   const thumb = (r, slot, index, label) => {
-    const tag = r.tags[slot][index];
-    const img = h('img', { alt: r.v[0] + ' ' + label, src: got.get(tag) || Photos.BLANK });
-    if (!got.has(tag)) Photos.lazy(img, () => fetchThumb(tag, at(r, slot, index)));
+    const tag = r.tags[slot][index], turn = (r.turns && r.turns[slot][index]) || 0, key = tag + '~' + turn;
+    const img = h('img', { alt: r.v[0] + ' ' + label, src: got.get(key) || Photos.BLANK });
+    if (!got.has(key)) Photos.lazy(img, () => fetchThumb(tag, at(r, slot, index)).then((url) => licTurn(url, turn)).then((url) => { got.set(key, url); return url; }));
     const btn = h('button', { class: 'lic-pic', type: 'button', title: '크게 보기', onclick: async () => {
       btn.disabled = true;
-      try { const x = await Api.call('licensePhoto', at(r, slot, index)); UI.lightbox('data:image/jpeg;base64,' + x.data); }
+      try { const x = await Api.call('licensePhoto', at(r, slot, index)); UI.lightbox(await licTurn('data:image/jpeg;base64,' + x.data, turn)); }
       catch (e) { UI.toast(e.message, true); }
       btn.disabled = false;
     } }, img);
@@ -249,6 +265,7 @@ window.LicenseBox = function (host, alive) {
       if (!cur) { fill(pics, r ? null : h('p', { class: 'sub' }, '저장하면 바로 이어서 면허증과 이수증 사진을 올릴 수 있습니다.')); return; }
       fill(pics, LIC_SLOTS.map(([slot, label], k) => h('div', { class: 'lic-edit-slot' }, h('strong', null, label),
         cur.tags[slot].map((x, i) => h('div', { class: 'lic-edit-pic' }, thumb(cur, slot, i, label), h('div', { class: 'row-btns' },
+          h('button', { class: 'link', type: 'button', title: '오른쪽으로 90도 돌리기', onclick: (e) => act(e.target, 'licensePhotoTurn', slot, i, '사진을 돌렸습니다.') }, '돌리기'),
           h('button', { class: 'link', type: 'button', onclick: (e) => act(e.target, 'licensePhotoMove', slot, i, LIC_SLOTS[1 - k][1] + ' 칸으로 옮겼습니다.') }, (k ? '면허증' : '이수증') + ' 칸으로'),
           h('button', { class: 'link', type: 'button', onclick: (e) => { if (confirm(cur.v[0] + '님의 ' + label + ' 사진을 뺄까요?')) act(e.target, 'licensePhotoDelete', slot, i, '사진을 뺐습니다.'); } }, '빼기')))),
         cur.tags[slot].length < 4 && addButton(cur, slot, label, cur.tags[slot].length ? '+ 한 장 더' : '+ 사진 첨부', again))));
@@ -292,6 +309,7 @@ window.LicenseBox = function (host, alive) {
   }
 
   host.replaceChildren(UI.skeleton(5));
+  box.replaceChildren(host);
   load();
 };
 
