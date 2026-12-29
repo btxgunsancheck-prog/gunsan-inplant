@@ -1,0 +1,60 @@
+/* 현장 모니터(65인치) 전용. 1920x1080 판 하나를 화면 크기에 맞춰 늘린다. 멀리서 읽도록 본문도 34px 이상. */
+:root { --navy: #0b2282; --orange: #e8562a; --ink: #14182b; --sub: #565d73; --line: #d5d9e6; --soft: #eef1f8; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: #000; overflow: hidden; cursor: none; }
+body { font-family: 'Pretendard Variable', Pretendard, 'Malgun Gothic', sans-serif; color: var(--ink); word-break: keep-all; }
+.stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; background: #fff; overflow: hidden; transform-origin: 0 0; }
+.scene { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .7s ease, visibility 0s .7s; }
+.scene.on { opacity: 1; visibility: visible; transition: opacity .7s ease; }
+.video { background: #fff; z-index: 5; }
+.video video { width: 100%; height: 100%; display: block; }
+
+.frame { position: absolute; left: 80px; right: 80px; top: 44px; height: 52px; display: flex; align-items: center; z-index: 2; }
+.logo { height: 38px; }
+.team { margin-left: 24px; padding-left: 24px; border-left: 3px solid var(--line); font-size: 30px; font-weight: 600; color: var(--navy); }
+.clock { margin-left: auto; font-size: 32px; font-weight: 600; color: var(--sub); font-variant-numeric: tabular-nums; }
+
+/* 우수개선 전·후 */
+.head { position: absolute; left: 80px; right: 80px; top: 126px; height: 196px; display: flex; flex-direction: column; justify-content: center; }
+.meta { display: flex; align-items: center; gap: 20px; font-size: 32px; font-weight: 600; color: var(--sub); }
+.tag { background: var(--orange); color: #fff; font-weight: 700; font-size: 30px; padding: 6px 18px; }
+.count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.head h1 { margin-top: 16px; font-size: 62px; line-height: 1.2; font-weight: 800; letter-spacing: -.02em; color: var(--navy); }
+.head h1.long { font-size: 48px; }
+.pair { position: absolute; left: 80px; right: 80px; top: 326px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+.shot { position: relative; height: 546px; overflow: hidden; background: var(--ink); }
+.shot .blur { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(28px) brightness(.55); }
+.shot .main { position: relative; width: 100%; height: 100%; object-fit: contain; display: block; }
+.shot .main.fill { object-fit: cover; }
+.shot b { position: absolute; left: 0; top: 0; padding: 10px 26px; font-size: 36px; font-weight: 800; color: #fff; background: var(--ink); }
+.after .shot b { background: var(--orange); }
+.cap { margin-top: 22px; padding-left: 22px; border-left: 8px solid var(--ink); font-size: 36px; line-height: 1.36; font-weight: 600; max-height: 147px; white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.after .cap { border-color: var(--orange); color: var(--navy); font-weight: 700; }
+.on .before { animation: in .7s .25s both ease-out; }
+.on .after { animation: in .8s 2.2s both ease-out; }
+@keyframes in { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+
+/* 안전·디지털 관리 */
+.how h1 { position: absolute; left: 80px; right: 80px; top: 240px; font-size: 92px; line-height: 1.18; font-weight: 800; letter-spacing: -.03em; color: var(--navy); }
+.how .tag { position: absolute; left: 80px; top: 164px; }
+.how .lead { position: absolute; left: 80px; top: 372px; font-size: 42px; font-weight: 500; color: var(--sub); }
+.steps { position: absolute; left: 80px; right: 80px; top: 500px; display: flex; gap: 32px; list-style: none; padding: 0; }
+.steps li { flex: 1; height: 460px; background: var(--soft); border-top: 10px solid var(--navy); padding: 40px 38px; display: flex; flex-direction: column; }
+.steps li:last-child { border-color: var(--orange); }
+.steps svg { width: 128px; height: 128px; color: var(--navy); }
+.steps li:last-child svg { color: var(--orange); }
+.steps strong { margin-top: auto; font-size: 50px; line-height: 1.22; font-weight: 800; letter-spacing: -.02em; }
+.steps span { margin-top: 14px; font-size: 34px; line-height: 1.35; color: var(--sub); font-weight: 500; min-height: 92px; }
+.on .steps li { animation: in .6s both ease-out; }
+.on .steps li:nth-child(1) { animation-delay: .5s; } .on .steps li:nth-child(2) { animation-delay: 1.5s; }
+.on .steps li:nth-child(3) { animation-delay: 2.5s; } .on .steps li:nth-child(4) { animation-delay: 3.5s; }
+
+/* 사이트 안내 */
+.visit { background: var(--navy); color: #fff; z-index: 3; }
+.visit .tag { position: absolute; left: 120px; top: 190px; }
+.visit h1 { position: absolute; left: 120px; top: 270px; font-size: 100px; line-height: 1.18; font-weight: 800; letter-spacing: -.03em; }
+.visit dl { position: absolute; left: 120px; top: 590px; font-size: 40px; line-height: 1.4; }
+.visit dt { font-weight: 800; color: #ffb199; } .visit dd { margin: 0 0 30px; font-weight: 500; }
+.visit .qr { position: absolute; right: 120px; top: 190px; width: 620px; background: #fff; padding: 30px; text-align: center; color: var(--ink); }
+.visit .qr img { width: 560px; height: 560px; display: block; }
+.visit .qr p { font-size: 33px; font-weight: 700; padding: 6px 0 4px; }

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 현장 모니터 전용 화면. 허용한 곳 외의 스크립트 실행과 데이터 전송을 막는다. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' data: https://cdn.jsdelivr.net; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="robots" content="noindex, nofollow">
+<title>군산 사내물류팀 현장 모니터</title>
+<link rel="icon" href="../assets/icon-192.png" type="image/png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-/uC/GIvKJ/9RN6i1izHoBY9ubYo60OAsQRNQ3NRFiNsN+N/MVQJHD5OYcZz6wvwn" crossorigin="anonymous">
+<link rel="stylesheet" href="tv.css?v=1">
+</head>
+<body>
+<div id="stage" class="stage">
+  <section id="s-video" class="scene video"><video id="video" muted playsinline preload="auto"></video></section>
+  <div id="frame" class="frame">
+    <img class="logo" src="../assets/logo.png" alt="BTRIPLE">
+    <p class="team">군산 사내물류팀</p>
+    <p id="clock" class="clock"></p>
+  </div>
+  <div id="slides"></div>
+</div>
+<script defer src="../js/config.js?v=20"></script>
+<script defer src="tv.js?v=1"></script>
+</body>
+</html>
