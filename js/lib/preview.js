@@ -173,7 +173,7 @@
     if (!kind) return;
     const done = [];
     let shown = true;
-    const body = h('div', { class: 'pv-body' }, h('p', { class: 'sub pv-wait', role: 'status' }, '불러오는 중입니다(' + UI.size(it.size) + ')…'));
+    const body = h('div', { class: 'pv-body' }, h('p', { class: 'sub pv-wait', role: 'status' }, '불러오는 중입니다(' + UI.size(it.size) + '). 큰 파일은 처음 한 번만 오래 걸립니다.'));
     const x = h('button', { class: 'vmodal-x', type: 'button', 'aria-label': '닫기', onclick: () => close() }, '×');
     const save = h('button', { class: 'btn', type: 'button' }, UI.icon('download'), '내려받기');
     save.onclick = () => UI.libDownload(it, save);
@@ -200,6 +200,8 @@
 
     (async () => {
       const wait = body.firstChild;
+      /* 보기 도구는 파일을 받는 동안 함께 불러온다(실패하면 그릴 때 다시 시도한다). */
+      ({ pdf: [PDFWORKER, PDFJS], sheet: [SHEETJS], docx: [MAMMOTH] }[kind] || []).forEach((u) => load(u).catch(() => {}));
       const bytes = await UI.libBytes(it, (pct) => { wait.textContent = '불러오는 중 ' + pct + '%'; });
       if (!shown) return;
       if (kind === 'pdf') await showPdf(bytes.data, body, done, () => shown);

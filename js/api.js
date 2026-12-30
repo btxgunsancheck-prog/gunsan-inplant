@@ -38,6 +38,10 @@ const Api = (() => {
   const DELAYS = [1000, 2000, 4000];
   let active = 0;
   const queue = [];
+  /* 자료실 파일 조각은 따로 8개까지 동시에 받는다(12MB까지 한 번에 끝난다, 2026-12-30). 다른 요청은 막지 않는다. */
+  const FILE_MAX = 8;
+  let fileActive = 0;
+  const fileQueue = [];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   /* 응답을 기다리는 시간(밀리초). 큰 파일과 오래 걸리는 계산은 서버 한도(6분)에 가깝게 기다린다. */
@@ -106,6 +110,11 @@ const Api = (() => {
       active++;
       attempt(job.action, job.payload).then(job.resolve, job.reject).finally(() => { active--; pump(); });
     }
+    while (fileActive < FILE_MAX && fileQueue.length) {
+      const job = fileQueue.shift();
+      fileActive++;
+      attempt(job.action, job.payload).then(job.resolve, job.reject).finally(() => { fileActive--; pump(); });
+    }
   }
 
   /* 서버 깨우기(2026-12-28). 로그인 화면이 뜨거나 비밀번호 칸을 누를 때 빈 요청을 미리 보내, 로그인을 눌렀을 때 연결과 서버 준비를 기다리지 않게 한다. */
@@ -122,7 +131,7 @@ const Api = (() => {
   return {
     wake,
     call(action, payload) {
-      const done = new Promise((resolve, reject) => { queue.push({ action, payload, resolve, reject }); pump(); });
+      const done = new Promise((resolve, reject) => { (action === 'libraryFile' ? fileQueue : queue).push({ action, payload, resolve, reject }); pump(); });
       if (HOME_CHANGE.test(action)) done.then(() => App.refreshInit()).catch(() => {});
       return done;
     }

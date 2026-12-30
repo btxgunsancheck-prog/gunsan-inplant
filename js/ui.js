@@ -222,15 +222,34 @@ const UI = {
     return bytes;
   },
   /* 자료실 파일 조각 받기(내려받기와 미리보기가 함께 쓴다). 나눠 올린 큰 영상(it.parts)은 올린 조각 수 그대로 받는다. */
-  async libParts(it, onPct) {
-    const parts = it.parts || Math.max(1, Math.ceil(it.size / 1572864));
-    let done = 0;
-    return Promise.all(Array.from({ length: parts }, (_, i) => Api.call('libraryFile', { id: it.id, part: i, parts }).then((r) => {
-      done++;
-      if (parts > 1 && onPct) onPct(Math.round(done / parts * 100));
-      return r;
-    })));
+  libParts(it, onPct) {
+    /* 한 번 받은 파일은 화면을 닫기 전까지 기억한다(다시 열거나 내려받을 때 바로). 자료는 다시 올리면 번호가 바뀐다. */
+    const key = App.user.empNo + '|' + it.id;
+    let hit = UI.libKept.get(key);
+    if (!hit) {
+      const parts = it.parts || Math.max(1, Math.ceil(it.size / 1572864));
+      const watch = [];
+      let done = 0;
+      hit = { size: it.size, watch };
+      hit.got = Promise.all(Array.from({ length: parts }, (_, i) => Api.call('libraryFile', { id: it.id, part: i, parts }).then((r) => {
+        done++;
+        if (parts > 1) watch.forEach((f) => f(Math.round(done / parts * 100)));
+        return r;
+      })));
+      hit.got.catch(() => UI.libKept.delete(key));
+      UI.libKept.set(key, hit);
+      /* 모두 120MB를 넘으면 오래된 것부터 버린다. */
+      let total = Array.from(UI.libKept.values()).reduce((s, x) => s + x.size, 0);
+      for (const [k, x] of UI.libKept) {
+        if (total <= 125829120 || k === key) break;
+        UI.libKept.delete(k);
+        total -= x.size;
+      }
+    }
+    if (onPct) hit.watch.push(onPct);
+    return hit.got;
   },
+  libKept: new Map(),
   /* 조각을 하나의 Uint8Array로 */
   async libBytes(it, onPct) {
     const chunks = (await UI.libParts(it, onPct)).map((r) => UI.fromBase64(r.data));
