@@ -1769,3 +1769,24 @@ tr.meet-row:hover td, tr.meet-row:focus-visible td { background: var(--bg-alt); 
 .meet-pics img { width: 100%; max-height: 360px; object-fit: contain; border-radius: 10px; background: #f2f4f7; cursor: zoom-in; }
 .meet-part .file-list { margin-top: 8px; }
 @media print { .lic-modal { display: none !important; } }
+
+/* 자료실 미리보기(2026-12-30) */
+.lic-modal-box.pv-box { max-width: 1000px; }
+.pv-box .lic-modal-head { gap: 12px; }
+.pv-box .lic-modal-head h2 { min-width: 0; overflow-wrap: anywhere; font-size: 18px; }
+.pv-actions { display: flex; flex: none; align-items: center; gap: 8px; }
+.pv-actions .btn .ico { width: 18px; height: 18px; margin-right: 4px; vertical-align: -3px; }
+.pv-body { min-height: 160px; }
+.pv-page { display: block; width: 100%; height: auto; margin: 0 0 10px; border: 1px solid #dfe4f0; }
+.pv-tabs { flex-wrap: wrap; max-width: 100%; }
+.pv-scroll { overflow: auto; max-height: 72vh; border: 1px solid #dfe4f0; border-radius: 10px; }
+.pv-sheet { table-layout: fixed; border-collapse: collapse; font-size: 13px; }
+.pv-sheet td { padding: 4px 6px; border: 1px solid #dfe4f0; vertical-align: middle; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pv-sheet td.num { text-align: right; }
+.pv-media h3 { margin: 16px 0 8px; font-size: 16px; }
+.pv-media img, .pv-img, .pv-doc img { display: block; max-width: 100%; height: auto; margin: 0 auto 10px; }
+.pv-img { max-height: 75vh; }
+.pv-doc { line-height: 1.7; overflow-x: auto; overflow-wrap: anywhere; }
+.pv-doc table { border-collapse: collapse; margin: 8px 0; }
+.pv-doc td, .pv-doc th { padding: 4px 8px; border: 1px solid #c9d0e2; vertical-align: top; }
+.pv-doc p { margin: 4px 0; }

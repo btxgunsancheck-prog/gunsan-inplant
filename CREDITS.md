@@ -15,6 +15,8 @@
 | 글꼴('함께' 두 글자) | Nanum Pen Script | Google Fonts | SIL Open Font License 1.1 |
 | 사진(HEIC) 변환 | heic2any (cdnjs에서 필요할 때만 불러옴) | https://github.com/alexcorvi/heic2any | MIT |
 | 생산계획 엑셀 읽기 | SheetJS(xlsx 0.18.5, cdnjs에서 필요할 때만 불러옴) | https://sheetjs.com | Apache-2.0 |
+| 자료실 미리보기: PDF 표시 | PDF.js 3.11.174(cdnjs, 글꼴 표는 jsdelivr), 필요할 때만 불러옴 | https://mozilla.github.io/pdf.js/ | Apache-2.0 |
+| 자료실 미리보기: 워드 표시 | mammoth.js 1.8.0(cdnjs), 필요할 때만 불러옴 | https://github.com/mwilliamson/mammoth.js | BSD-2-Clause |
 | 차트 | Chart.js | https://www.chartjs.org | MIT |
 | 3D 창고 영상 원본 | Three.js | https://threejs.org | MIT |
 | game/picker/lib/phaser.min.js (피킹 게임 엔진, 3.90.0) | Phaser 3 | https://phaser.io | MIT |

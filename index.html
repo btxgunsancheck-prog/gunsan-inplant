@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="ko" data-ver="20261230a">
+<html lang="ko" data-ver="20261230b">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- 허용한 곳 외의 스크립트 실행과 데이터 전송을 막는다. 바깥 주소를 새로 쓰면 여기에도 추가한다. unsafe-eval은 아이폰 사진(HEIC) 변환 도구에 필요하다. 아래 fontscale 스크립트를 고치면 sha256 값도 바꾼다. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dj+yeYToBSTEp1EshpQZHxJDkwxheQLnbQINEdgeeGs=' 'unsafe-eval' https://cdnjs.cloudflare.com/ajax/libs/ https://www.gstatic.com/firebasejs/; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: https://drive.google.com https://*.googleusercontent.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dj+yeYToBSTEp1EshpQZHxJDkwxheQLnbQINEdgeeGs=' 'unsafe-eval' https://cdnjs.cloudflare.com/ajax/libs/ https://www.gstatic.com/firebasejs/; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: https://drive.google.com https://*.googleusercontent.com; connect-src 'self' https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/ https://script.google.com https://script.googleusercontent.com https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#fafafc">
 <title>군산 사내물류팀</title>
@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="preload" as="style" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-/uC/GIvKJ/9RN6i1izHoBY9ubYo60OAsQRNQ3NRFiNsN+N/MVQJHD5OYcZz6wvwn" crossorigin="anonymous">
 <script>try{var fs=localStorage.getItem('fontscale');if(fs==='1'||fs==='2')document.documentElement.dataset.fs=fs}catch(e){}</script>
-<link rel="stylesheet" href="css/style.css?v=164">
+<link rel="stylesheet" href="css/style.css?v=165">
 </head>
 <body>
 <header id="nav" class="nav" hidden>
@@ -44,7 +44,7 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <!-- defer를 빼지 않는다: 위의 보안 설정(CSP)이 있으면 브라우저가 스크립트를 미리 받지 않아, defer가 없으면 하나씩 차례로 받아 첫 화면이 몇 초 늦어진다. -->
 <script defer src="js/config.js?v=20"></script>
-<script defer src="js/ui.js?v=51"></script>
+<script defer src="js/ui.js?v=52"></script>
 <script defer src="js/api.js?v=32"></script>
 <script defer src="js/photo-view.js?v=3"></script>
 <script defer src="js/router.js?v=27"></script>
@@ -53,6 +53,7 @@
 <script defer src="js/lib/image.js?v=29"></script>
 <script defer src="js/lib/push.js?v=6"></script>
 <script defer src="js/lib/plan.js?v=6"></script>
+<script defer src="js/lib/preview.js?v=1"></script>
 <script defer src="js/views/account.js?v=69"></script>
 <script defer src="js/views/home.js?v=74"></script>
 <script defer src="js/views/board.js?v=42"></script>
@@ -66,7 +67,7 @@
 <script defer src="js/views/award.js?v=26"></script>
 <script defer src="js/views/suggest.js?v=26"></script>
 <script defer src="js/views/qr.js?v=23"></script>
-<script defer src="js/views/library.js?v=11"></script>
+<script defer src="js/views/library.js?v=12"></script>
 <script defer src="js/views/pallet.js?v=13"></script>
 <script defer src="js/views/pallet-settle.js?v=5"></script>
 <script defer src="js/views/sot.js?v=8"></script>

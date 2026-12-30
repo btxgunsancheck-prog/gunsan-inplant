@@ -114,6 +114,7 @@
       list.replaceChildren(...(items.length ? items.map((it) => {
         const btn = h('button', { class: 'btn', type: 'button' }, UI.icon('download'), '내려받기');
         btn.onclick = () => UI.libDownload(it, btn);
+        const look = UI.canPreview(it.name) && h('button', { class: 'btn ghost', type: 'button', onclick: () => UI.libPreview(it) }, '미리보기');
         const isLatest = latest[keyOf(it)] === it.id;
         return h('article', { class: 'lib-item' },
           h('span', { class: 'lib-ico' }, UI.icon('file')),
@@ -122,7 +123,7 @@
               isLatest ? h('span', { class: 'chip good mini' }, '최신') : h('span', { class: 'chip mini' }, '이전 판')),
             h('p', { class: 'sub' }, [it.category, it.category === TIS ? it.dept : '', UI.size(it.size), UI.dateOnly(it.at), '등록 ' + it.by].filter(Boolean).join(' · ')),
             h('p', { class: 'sub lib-name' }, it.name)),
-          h('div', { class: 'row-btns' }, btn,
+          h('div', { class: 'row-btns' }, look, btn,
             it.canDelete && h('button', { class: 'btn ghost', type: 'button', onclick: async () => {
               if (!confirm(it.name + ' 파일을 자료실에서 지울까요? 지운 자료는 아래 "지운 자료"에서 되살릴 수 있습니다.' + (it.category === TIS ? ' 표준서 실적은 바뀌지 않습니다.' : ''))) return;
               try { await Api.call('libraryDelete', { id: it.id }); UI.toast('지웠습니다.'); load(); } catch (e) { UI.toast(e.message, true); }

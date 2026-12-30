@@ -221,21 +221,30 @@ const UI = {
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return bytes;
   },
+  /* 자료실 파일 조각 받기(내려받기와 미리보기가 함께 쓴다). 나눠 올린 큰 영상(it.parts)은 올린 조각 수 그대로 받는다. */
+  async libParts(it, onPct) {
+    const parts = it.parts || Math.max(1, Math.ceil(it.size / 1572864));
+    let done = 0;
+    return Promise.all(Array.from({ length: parts }, (_, i) => Api.call('libraryFile', { id: it.id, part: i, parts }).then((r) => {
+      done++;
+      if (parts > 1 && onPct) onPct(Math.round(done / parts * 100));
+      return r;
+    })));
+  },
+  /* 조각을 하나의 Uint8Array로 */
+  async libBytes(it, onPct) {
+    const chunks = (await UI.libParts(it, onPct)).map((r) => UI.fromBase64(r.data));
+    const data = new Uint8Array(chunks.reduce((s, c) => s + c.length, 0));
+    chunks.reduce((at, c) => { data.set(c, at); return at + c.length; }, 0);
+    return { data };
+  },
   /* 자료실 파일 내려받기. 큰 파일은 1.5MB 조각으로 나눠 동시에 받아 이어 붙인다(서버가 한 번에 보내는 양이 줄어 빠르다). */
   async libDownload(it, btn) {
-    const PART = 1572864;
     const old = Array.from(btn.childNodes);
     btn.disabled = true;
     btn.textContent = '받는 중';
     try {
-      /* 나눠 올린 큰 영상(it.parts)은 올린 조각 수 그대로 받는다. */
-      const parts = it.parts || Math.max(1, Math.ceil(it.size / PART));
-      let done = 0;
-      const got = await Promise.all(Array.from({ length: parts }, (_, i) => Api.call('libraryFile', { id: it.id, part: i, parts }).then((r) => {
-        done++;
-        if (parts > 1) btn.textContent = '받는 중 ' + Math.round(done / parts * 100) + '%';
-        return r;
-      })));
+      const got = await UI.libParts(it, (pct) => { btn.textContent = '받는 중 ' + pct + '%'; });
       UI.saveBytes(got.map((r) => UI.fromBase64(r.data)), got[0].name, got[0].type);
     } catch (e) { UI.toast(e.message, true); }
     btn.disabled = false;
@@ -473,6 +482,9 @@ const UI = {
 UI.LIB_SRI = {
   'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js': 'sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==',
   'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js': 'sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==',
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js': 'sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==',
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js': 'sha512-BbrZ76UNZq5BhH7LL7pn9A4TKQpQeNCHOo65/akfelcIBbcVvYWOFQKPXIrykE3qZxYjmDX573oa4Ywsc7rpTw==',
+  'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js': 'sha512-wuWo/cLB9W5BsZeyTYLuiTwr+FDlvjQC7C6atr+To7Jk92XHWI7WsImJZiruw7C9bnc8Zg7N0ncQI2Q/B4PQYw==',
   'https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js': 'sha512-VjmsArkf8Vv2yyvbXCyVxp+R3n4N2WyS1GEQ+YQxa7Hu0tx836WpY4nW9/T1W5JBmvuIsxkVH/DlHgp7NEMjDw==',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js': 'sha384-AQ3POAMqIhwS81FrUH95ekxqBZHeP5tG2JfEL3+7GuTtfRLWnrRh32UxwzM+//A9',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js': 'sha384-XtSlZdmg0Ad5zf0AX4W9TGdm+dGjaNK4KG3lNFjfgbnxkCEuT9ugWXkLExgQTJ+6'
