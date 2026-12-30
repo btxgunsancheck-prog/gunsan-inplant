@@ -1790,3 +1790,15 @@ tr.meet-row:hover td, tr.meet-row:focus-visible td { background: var(--bg-alt); 
 .pv-doc table { border-collapse: collapse; margin: 8px 0; }
 .pv-doc td, .pv-doc th { padding: 4px 8px; border: 1px solid #c9d0e2; vertical-align: top; }
 .pv-doc p { margin: 4px 0; }
+
+/* 예상 연차수당 팝업(2026-12-30) */
+.lic-modal-box.leave-box { max-width: 400px; }
+.leave-facts { margin: 8px 0 0; }
+.leave-facts div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #dfe4f0; }
+.leave-facts dt { color: var(--muted, #5b647a); font-size: 14px; }
+.leave-facts dd { margin: 0; font-size: 18px; font-weight: 600; }
+.leave-facts .pay { border-bottom: 0; }
+.leave-facts .pay dd { font-size: 28px; color: #0c2383; }
+.leave-note { margin: 10px 0 16px; padding: 10px 12px; border-radius: 8px; background: #fff5dd; color: #6b4700; font-size: 13px; line-height: 1.6; }
+.leave-box .btn { width: 100%; justify-content: center; }
+.leave-later { display: block; margin: 10px auto 0; padding: 6px 8px; border: 0; background: none; color: #5b647a; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }

@@ -183,4 +183,5 @@ Router.add('/', (params, app) => {
         h('button', { class: 'tv-thumb', type: 'button', 'aria-label': '우리 팀 소개 영상 재생', onclick: () => UI.videoModal(Home3D.introSrc(), 'assets/video/team-intro-poster.jpg?v=20261122', '우리 팀 소개 영상') },
           h('img', { src: 'assets/video/team-intro-poster.jpg?v=20261122', alt: '', loading: 'lazy', decoding: 'async' }),
           h('span', { class: 'tv-play' }, UI.icon('play')))))].filter(Boolean));
+  LeavePopup.show();
 });
