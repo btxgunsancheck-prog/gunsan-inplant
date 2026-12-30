@@ -693,6 +693,42 @@ const KpiData = (() => {
   });
 
   /* ---------- 미팅용 보기 ---------- */
+  /* 목록의 한 건을 누르면 뜨는 상세 팝업. 목록을 받을 때 함께 온 값으로 그리므로 서버를 다시 부르지 않는다. */
+  const MEET_FIELDS = [['process', '공정(작업장)'], ['category', '분류'], ['kind', '구분'], ['item', '항목'], ['partNo', '품번'], ['vendor', '업체명'], ['product', '품목'],
+    ['finder', '발굴자'], ['proposer', '제안자'], ['period', '활동기간'], ['owner', '담당자'], ['targetDate', '개선목표일'], ['doneDate', '완료일'], ['progress', '현황'],
+    ['judge', '직장 판정'], ['effect', '기대효과'], ['qual', '정성적 효과'], ['quant', '정량적 효과'], ['amount', '효과금액(백만원)'], ['note', '비고']];
+  function meetingDetail(it) {
+    const d = it.detail;
+    const name = (METRICS.find((m) => m.code === it.code) || {}).name;
+    const facts = [['일자', it.date], ['직', it.dept], ['작성자', it.author], ['상태', it.status]]
+      .concat(MEET_FIELDS.map(([k, label]) => [label, d[k]])).filter((x) => x[1]);
+    /* 사진은 크게 보여 주고(누르면 더 크게), 사진이 아닌 파일은 내려받기 단추로 보여 준다. */
+    const part = (title, text, tokens, hidden) => h('section', { class: 'meet-part' }, h('h3', null, title),
+      h('p', { class: 'pre' }, text || '-'),
+      tokens.some((x) => !UI.isFileToken(x)) ? h('div', { class: 'meet-pics' }, tokens.filter((x) => !UI.isFileToken(x)).map((x) => Photos.img(x, 1000, { onclick: () => UI.photoBox(x) }))) : null,
+      tokens.some(UI.isFileToken) ? h('div', { class: 'file-list' }, tokens.filter(UI.isFileToken).map((x) => UI.fileChip(x))) : null,
+      it.privatePhoto && hidden ? h('p', { class: 'sub' }, '사진 ' + hidden + '장은 비공개로 보관해 여기에 표시하지 않습니다.') : null);
+    const title = it.code + (name ? ' ' + name : '');
+    const x = h('button', { class: 'vmodal-x', type: 'button', 'aria-label': '닫기', onclick: () => close() }, '×');
+    const box = h('div', { class: 'lic-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title + ' 상세', onclick: (e) => { if (e.target === box) close(); } },
+      h('div', { class: 'lic-modal-box meet-box' },
+        h('div', { class: 'lic-modal-head' }, h('h2', null, title), x),
+        h('dl', { class: 'meet-facts' }, facts.map(([k, val]) => h('div', null, h('dt', null, k), h('dd', null, val)))),
+        h('div', { class: 'meet-cols' }, part('문제', d.issue, it.issuePhotos, it.issueCount), part('대책', d.counter, it.counterPhotos, it.counterCount)),
+        it.comment ? h('p', { class: 'pre sub' }, '코멘트: ' + it.comment) : null,
+        it.reason ? h('p', { class: 'sub' }, '제외 사유: ' + it.reason) : null));
+    const from = document.activeElement;
+    const onKey = (e) => { if (e.key !== 'Escape') return; const big = document.querySelector('.lightbox'); if (big) big.remove(); else close(); };
+    const close = () => { box.remove(); document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', close); document.body.classList.remove('no-scroll'); if (from && from.isConnected) from.focus(); };
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('hashchange', close);
+    document.body.classList.add('no-scroll');
+    document.body.append(box);
+    x.focus();
+  }
+  const meetOpen = (it) => ({ class: 'meet-row', tabindex: '0', title: '눌러서 상세 보기', onclick: () => meetingDetail(it),
+    onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); meetingDetail(it); } } });
+
   Router.add('/kpi/meeting', (params, app, alive) => {
     if (!UI.has('KPI_VIEW_ALL')) { app.replaceChildren(UI.placeholder('권한이 없습니다')); return; }
     const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -712,8 +748,8 @@ const KpiData = (() => {
         if (!d.items.length) { box.replaceChildren(UI.empty('내역이 없습니다.', 'data')); return; }
         box.replaceChildren(h('div', { class: 'table-wrap pc-only' }, h('table', { class: 'data' },
           h('thead', null, h('tr', null, ['일자', '직', '지표', '작성자', '문제', '대책', '담당', '현황', '상태'].map((x) => h('th', null, x)))),
-          h('tbody', null, d.items.map((it) => h('tr', null, [it.date, it.dept, it.code, it.author, it.detail.issue, it.detail.counter, it.detail.owner, it.detail.progress, it.status].map((v2) => h('td', { class: 'pre' }, v2 || ''))))))),
-          h('div', { class: 'm-only' }, d.items.map((it) => h('article', { class: 'item' },
+          h('tbody', null, d.items.map((it) => h('tr', meetOpen(it), [it.date, it.dept, it.code, it.author, it.detail.issue, it.detail.counter, it.detail.owner, it.detail.progress, it.status].map((v2) => h('td', { class: 'pre' }, v2 || ''))))))),
+          h('div', { class: 'm-only' }, d.items.map((it) => h('article', Object.assign(meetOpen(it), { class: 'item meet-row' }),
             h('p', { class: 'sub' }, it.date + ' · ' + it.dept + ' · ' + it.code + ' · ' + it.author + ' ', h('span', { class: 'tag' }, it.status)),
             h('p', { class: 'pre' }, it.detail.issue),
             it.detail.counter && h('p', { class: 'pre sub' }, '대책: ' + it.detail.counter),

@@ -1753,3 +1753,19 @@ button.file-chip:disabled { opacity: 0.7; cursor: progress; }
   .lic-row > .lic-cell { min-height: 24mm; }
   .lic-pic img { height: 23mm; }
 }
+
+/* 미팅용 보기 상세 팝업 */
+.meet-row { cursor: pointer; }
+tr.meet-row:hover td, tr.meet-row:focus-visible td { background: var(--bg-alt); }
+.lic-modal-box.meet-box { max-width: 920px; }
+.meet-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px 16px; margin: 0 0 6px; }
+.meet-facts dt { font-size: 13px; color: #667085; }
+.meet-facts dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.meet-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); column-gap: 20px; align-items: start; }
+.meet-part { min-width: 0; margin-top: 16px; border-top: 1px solid #e4e7ec; padding-top: 12px; }
+.meet-part h3 { margin: 0 0 6px; font-size: 16px; }
+.meet-part .pre { overflow-wrap: anywhere; }
+.meet-pics { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 8px; }
+.meet-pics img { width: 100%; max-height: 360px; object-fit: contain; border-radius: 10px; background: #f2f4f7; cursor: zoom-in; }
+.meet-part .file-list { margin-top: 8px; }
+@media print { .lic-modal { display: none !important; } }
