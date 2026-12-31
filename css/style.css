@@ -712,6 +712,11 @@ input[type=date]::-webkit-date-and-time-value { text-align: left; }
 .desc-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
 .desc-sum > div { padding: 10px 12px; border-radius: 12px; background: #f3f6fd; }
 .desc-sum strong { display: block; font-size: 18px; margin-top: 2px; }
+/* 좁은 화면·큰 글자: 숫자가 칸 밖으로 나오지 않게 들어가는 만큼만 한 줄에 놓는다. */
+@media (max-width: 600px) {
+  .desc-sum { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
+  .desc-sum > div { padding: 10px 8px; word-break: keep-all; }
+}
 table.month-table { width: 100%; }
 table.month-table th, table.month-table td { padding: 9px 8px; }
 @media (max-width: 833px) {
@@ -758,7 +763,7 @@ table.month-table th, table.month-table td { padding: 9px 8px; }
   table.stack tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin: 0 0 12px; padding: 12px 14px; border: 1px solid #e6e9f2; border-radius: 14px; background: #fff; }
   table.stack td { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 4px 0; border: 0; text-align: left; font-size: 15px; }
   table.stack td.num { text-align: left; }
-  table.stack td::before { content: attr(data-l); font-size: 12px; color: var(--text-sub); font-weight: 400; }
+  table.stack td::before { content: attr(data-l); font-size: 12px; color: var(--text-sub); font-weight: 400; white-space: normal; word-break: keep-all; }
   table.stack td[data-l=""]::before { content: none; }
   table.stack td.who { font-weight: 700; font-size: 16px; }
   table.stack td.act, table.stack td.prize:not(:empty) { grid-column: 1 / -1; }
@@ -1625,6 +1630,9 @@ table.sot-grid .sot-q { text-align: left; }
   /* 여러 칸이 있는 줄은 두 칸씩 같은 폭으로, 홀수로 남는 마지막 칸은 한 줄 전체 */
   .toolbar.wrap-row > * { flex: 1 1 calc(50% - 8px) !important; max-width: none !important; min-width: 0; }
   .toolbar.wrap-row > .pc-only { display: none; }
+  /* 글자가 긴 버튼은 반 칸에 눌러 담지 않고 한 줄을 통째로 쓴다(글자가 테두리를 벗어나던 문제). */
+  .toolbar.wrap-row > .btn { min-width: min-content; }
+  .toolbar.wrap-row > span > .btn { width: 100%; }
   .toolbar.wrap-row > .check, .toolbar.wrap-row > .pal-chk { flex-basis: 100% !important; }
   .form-cols > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .pal-price { table-layout: fixed; width: 100%; }
