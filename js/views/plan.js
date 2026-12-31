@@ -30,7 +30,26 @@
     };
     return h('span', null, btn, input);
   };
-  window.PlanSource = { keep, button: source };
+  /* 대시보드 반영 상태. 서버가 생산계획을 올리는 사람에게만 plan.dash를 붙인다(DashPlan.js).
+     보관된 원본이 있어야 보낼 수 있다. 처리하는 중에는 다시 보내지 않는다. */
+  const dash = (plan, reload) => {
+    if (!plan.dash || !plan.source) return null;
+    const { state, at, msg } = plan.dash;
+    const when = String(at || '').slice(5, 16).replace('-', '/');
+    const words = state === 'done' ? '대시보드 반영 완료 · ' + when
+      : state === 'wait' ? '대시보드 반영 대기 · ' + (msg || '보통 10분 안에 반영됩니다.')
+      : state === 'fail' ? '대시보드에 반영하지 못했습니다. ' + msg
+      : '대시보드로 보낸 기록이 없습니다.';
+    const btn = state === 'done' || state === 'wait' ? null : h('button', { class: 'btn ghost', type: 'button' }, state === 'fail' ? '대시보드로 다시 보내기' : '대시보드로 보내기');
+    if (btn) btn.onclick = async () => {
+      btn.disabled = true;
+      btn.textContent = '보내는 중';
+      try { await Api.call('planDash', { postId: plan.postId }); UI.toast('대시보드로 보냈습니다. 보통 10분 안에 반영됩니다.'); reload(); }
+      catch (e) { UI.toast(e.message, true); reload(); }
+    };
+    return h('div', { class: 'plan-dash no-print' }, h('p', { class: 'sub' + (state === 'fail' ? ' bad' : '') }, words), btn);
+  };
+  window.PlanSource = { keep, button: source, dash };
 
   Router.add('/plan', (params, app, alive) => {
     const body = h('div', { class: 'wrap wide' }, UI.skeleton(6));
@@ -52,7 +71,7 @@
         h('div', { class: 'plan-totals' }, [h('div', { class: 'plan-total all' }, h('span', { class: 'sub' }, '합계'), h('strong', null, all + '대'))]
           .concat(Plan.LINES.map((l, i) => h('div', { class: 'plan-total' }, h('span', { class: 'sub' }, l.label), h('strong', null, totals[i] + '대'))))),
         Plan.calendar(p),
-        h('p', { class: 'sub' }, '원본 ' + p.file + (p.dist ? ' · 배포 ' + p.dist : '') + ' · 등록 ' + p.by + ' ' + String(p.at).slice(0, 16)));
+        h('p', { class: 'sub' }, '원본 ' + p.file + (p.dist ? ' · 배포 ' + p.dist : '') + ' · 등록 ' + p.by + ' ' + String(p.at).slice(0, 16)), dash(p, load));
     };
     const load = () => Api.call('planGet', ym ? { ym } : {}).then(draw, (e) => { if (alive()) body.replaceChildren(UI.error(e.message, load)); });
     app.replaceChildren(UI.hero('생산계획', '월별 생산계획 달력입니다.'), h('section', { class: 'section print-page' }, body));

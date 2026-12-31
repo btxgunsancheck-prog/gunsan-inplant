@@ -101,7 +101,7 @@
       try { p = await Api.call('boardGet', { id, thumbs: 480 }); } catch (e) { if (alive()) app.replaceChildren(UI.error(e.message, load)); return; }
       if (!alive()) return;
       const remove = async () => {
-        if (!confirm(board === 'plan' ? '이 생산계획 글을 삭제할까요?\n\n글을 지워도 QR장비점검 근무캘린더와 자료실에 보관한 원본 파일은 되돌아가지 않습니다. 계획이 바뀐 것이면 새 파일을 올려 주세요.' : '이 글을 삭제할까요? 첨부한 사진도 함께 삭제됩니다.')) return;
+        if (!confirm(board === 'plan' ? '이 생산계획 글을 삭제할까요?\n\n글을 지워도 QR장비점검 근무캘린더, 대시보드 월계획, 자료실에 보관한 원본 파일은 되돌아가지 않습니다. 계획이 바뀐 것이면 새 파일을 올려 주세요.' : '이 글을 삭제할까요? 첨부한 사진도 함께 삭제됩니다.')) return;
         try { await Api.call('boardDelete', { id }); UI.toast('삭제했습니다.'); App.refreshInit(); Router.go('/board/' + board); }
         catch (e) { UI.toast(e.message, true); }
       };
@@ -120,6 +120,7 @@
           h('button', { class: 'btn ghost', type: 'button', onclick: remove }, '삭제')),
         h('div', { class: 'post-body' }, p.body),
         p.plan ? h('div', { class: 'row-btns no-print' }, PlanSource.button(p.plan, load)) : null,
+        p.plan ? PlanSource.dash(p.plan, load) : null,
         p.plan ? h('div', { class: 'plan-post' }, Plan.calendar(p.plan),
           h('p', { class: 'sub' }, '원본 ' + p.plan.file + (p.plan.dist ? ' · 배포 ' + p.plan.dist : ''))) : null,
         UI.attachments(p.photos),
@@ -220,7 +221,7 @@
         } catch (e) { status.textContent = e.message || '파일을 읽지 못했습니다.'; parsed = null; }
       };
       mSel.onchange = refresh;
-      planBox.append(h('h2', { class: 'block-h' }, '생산계획표 올리기'), h('div', { class: 'plan-pick' }, pick, fileName2, fileIn), h('div', { class: 'plan-month' }, h('span', { class: 'sub' }, '대상월'), mSel), status, h('p', { class: 'sub' }, '올린 원본 파일은 자료실의 생산계획 분류에 보관됩니다(20MB까지).'), preview);
+      planBox.append(h('h2', { class: 'block-h' }, '생산계획표 올리기'), h('div', { class: 'plan-pick' }, pick, fileName2, fileIn), h('div', { class: 'plan-month' }, h('span', { class: 'sub' }, '대상월'), mSel), status, h('p', { class: 'sub' }, '올린 원본 파일은 자료실의 생산계획 분류에 보관되고(20MB까지), 대시보드 월계획에도 자동으로 반영됩니다.'), preview);
     }
     const form = h('form', { class: 'narrow write-form', onsubmit: async (e) => {
       e.preventDefault();
@@ -239,7 +240,7 @@
       } catch (err) { UI.toast(err.message, true); btn.disabled = false; return; }
       if (planOn && planBlob) {
         btn.textContent = '원본 보관 중(화면을 닫지 마세요)';
-        try { await PlanSource.keep(postId, planBlob); calMsg += ' 원본 파일도 보관했습니다.'; }
+        try { const kept = await PlanSource.keep(postId, planBlob); calMsg += ' 원본 파일도 보관했습니다.' + (kept.dash === 'wait' ? ' 대시보드에는 보통 10분 안에 반영됩니다.' : kept.dash ? ' 대시보드로는 보내지 못했습니다. 생산계획 화면에서 다시 보내 주세요.' : ''); }
         catch (err) { calMsg += ' 원본 파일은 보관하지 못했습니다(' + err.message + ') 게시글에서 다시 올릴 수 있습니다.'; }
       }
       const finish = () => { UI.toast('저장했습니다.' + calMsg, !!calMsg && calMsg.indexOf('못했습니다') >= 0); App.refreshInit(); Router.go('/board/' + board + '/' + postId); };
